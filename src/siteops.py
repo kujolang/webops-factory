@@ -3,10 +3,12 @@ from html.parser import HTMLParser
 from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
-import hashlib, json, os, re, shutil, tempfile
+import hashlib, json, os, re, stat, tempfile
 
 MAX_FILES=120
 MAX_BYTES=8_000_000
+MAX_ENTRIES=4096
+MAX_DEPTH=32
 EXTENSIONS={'.html','.css','.svg','.png','.jpg','.jpeg','.webp','.ico','.txt','.xml'}
 
 def write(path,value):
@@ -21,7 +23,16 @@ def write(path,value):
     return path
 
 def read(p):return json.loads(Path(p).read_text())
-def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def fingerprint(path):
+    digest=hashlib.sha256()
+    size=0
+    with Path(path).open('rb') as file:
+        for block in iter(lambda:file.read(65536), b''):
+            size+=len(block)
+            digest.update(block)
+    return digest.hexdigest(),size
+
+def sha(p):return fingerprint(p)[0]
 def confined(root,relative):
     root=Path(root).resolve();p=Path(relative)
     if p.is_absolute() or '..' in p.parts:raise ValueError('Path escapes root')
@@ -45,26 +56,61 @@ class Tags(HTMLParser):
         line,col=self.getpos();self.ends.append({'tag':tag,'start':self.offsets[line-1]+col})
 
 def intake(source,destination):
-    source=Path(source)
-    if source.is_symlink() or not source.is_dir():raise ValueError('Site must be a real directory')
-    files=[];total=0
-    for p in sorted(source.rglob('*')):
-        if any(x.startswith('.') or x=='node_modules' for x in p.relative_to(source).parts):continue
-        if p.is_symlink():raise ValueError('Site contains a symlink')
-        if not p.is_file():continue
-        if p.suffix.lower() not in EXTENSIONS:raise ValueError('Unsupported file: '+str(p.relative_to(source)))
-        total+=p.stat().st_size;files.append(p)
-        if len(files)>MAX_FILES or total>MAX_BYTES:raise ValueError('Site exceeds intake bounds')
-        if p.suffix.lower() in {'.html','.svg'}:
-            text=p.read_text()
-            for t in Tags(text).tags:
-                if t['tag'] in {'script','iframe','object','embed','base','foreignobject'} or (t['tag']=='meta' and 'http-equiv' in t['attrs']):raise ValueError('Active HTML is outside the static-site contract')
-                if any(k.startswith('on') for k in t['attrs']):raise ValueError('Inline event handlers are outside the contract')
-    if not any(p.suffix=='.html' for p in files):raise ValueError('No HTML pages found')
-    destination=Path(destination);destination.mkdir(parents=True,exist_ok=False)
+    # Keep each path component bound to its opened directory while snapshotting.
+    directory_flags=os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW
+    file_flags=os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW
+    files=[]
+    total=0
+    entries=0
+
+    def collect(directory,relative,depth):
+        nonlocal entries,total
+        if depth>MAX_DEPTH:raise ValueError('Site exceeds intake depth')
+        with os.scandir(directory) as listing:
+            for entry in listing:
+                entries+=1
+                if entries>MAX_ENTRIES:raise ValueError('Site exceeds intake entry count')
+                if entry.name.startswith('.') or entry.name=='node_modules':continue
+                path=relative/entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    child=os.open(entry.name,directory_flags,dir_fd=directory)
+                    try:collect(child,path,depth+1)
+                    finally:os.close(child)
+                    continue
+                if not entry.is_file(follow_symlinks=False):
+                    raise ValueError('Site entries must be regular files or directories: '+str(path))
+                if path.suffix.lower() not in EXTENSIONS:
+                    raise ValueError('Unsupported file: '+str(path))
+                if len(files)>=MAX_FILES:raise ValueError('Site exceeds intake bounds')
+                remaining=MAX_BYTES-total
+                with os.fdopen(os.open(entry.name,file_flags,dir_fd=directory),'rb') as file:
+                    info=os.fstat(file.fileno())
+                    if not stat.S_ISREG(info.st_mode):raise ValueError('Site entry changed type: '+str(path))
+                    if info.st_size>remaining:raise ValueError('Site exceeds intake bounds')
+                    data=file.read(remaining+1)
+                total+=len(data)
+                if total>MAX_BYTES:raise ValueError('Site exceeds intake bounds')
+                if path.suffix.lower() in {'.html','.svg'}:
+                    for tag in Tags(data.decode('utf-8')).tags:
+                        if tag['tag'] in {'script','iframe','object','embed','base','foreignobject'} or (tag['tag']=='meta' and 'http-equiv' in tag['attrs']):
+                            raise ValueError('Active HTML is outside the static-site contract')
+                        if any(key.startswith('on') for key in tag['attrs']):
+                            raise ValueError('Inline event handlers are outside the contract')
+                files.append((path.as_posix(),data))
+
+    if Path(source).is_symlink() or not Path(source).is_dir():raise ValueError('Site must be a real directory')
+    directory=os.open(source,directory_flags)
+    try:collect(directory,Path(),0)
+    finally:os.close(directory)
+    if not any(Path(name).suffix=='.html' for name,_ in files):raise ValueError('No HTML pages found')
+    destination=Path(destination)
+    destination.mkdir(parents=True,exist_ok=False)
     manifest=[]
-    for p in files:
-        rel=p.relative_to(source).as_posix();q=confined(destination,rel);q.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,q);manifest.append({'path':rel,'sha256':sha(q)})
+    for name,data in sorted(files):
+        target=confined(destination,name)
+        target.parent.mkdir(parents=True,exist_ok=True)
+        with target.open('xb') as file:file.write(data)
+        manifest.append({'path':name,'sha256':hashlib.sha256(data).hexdigest()})
     return manifest
 
 def local_target(root,file,href):

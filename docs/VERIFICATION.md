@@ -16,7 +16,7 @@ Earlier runs were blocked when the reviewer lacked illustration evidence and whe
 
 ## Local checks
 
-`npm run verify` passes 17 tests and repository Markdown links. `npm run doctor` launches Chromium and checks the runtime. With the floor running, `npm run verify:floor` checks six stations, five repair cards, keyboard focus, loaded screenshots, the artifact content policy, traversal rejection, mobile layout and browser errors.
+`npm run verify` checks the repository Markdown links and the boundary suite, including snapshot byte preservation, entry limits, manifest sizes, recent run isolation and local preview GET/HEAD. `npm run doctor` launches Chromium and checks the runtime. With the floor running, `npm run verify:floor` checks six stations, five repair cards, keyboard focus, loaded screenshots, the artifact content policy, traversal rejection, mobile layout and browser errors.
 
 The setup completed on a busy, resource-limited development machine with warm dependency caches. This was **not a clean-machine installation benchmark**. Timings from this busy development machine are observations, not onboarding promises. No search ranking, revenue, WCAG conformance or production deployment claim follows from these checks.
 

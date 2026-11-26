@@ -1,9 +1,10 @@
-import sys, tempfile, unittest, shutil, json
+import http.client, sys, tempfile, unittest, shutil, json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from siteops import *
 from factory import verify
 import factory
+import siteops
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 class ContractTests(unittest.TestCase):
@@ -52,11 +53,73 @@ class ContractTests(unittest.TestCase):
     def test_duplicate_edit_rejected(self):
         e=self.edits()[0]
         with self.assertRaises(ValueError):apply(self.site,audit(self.site),[e,e])
+    def test_snapshot_binds_original_bytes_and_skips_excluded_subtrees(self):
+        original=self.site/'index.html'
+        expected=original.read_bytes().replace(b'\n',b'\r\n')
+        original.write_bytes(expected)
+        skipped=self.site/'node_modules'
+        skipped.mkdir()
+        (skipped/'ignored.js').write_text('not part of the export')
+        out=self.base/'out'
+        manifest=intake(self.site,out)
+        self.assertEqual((out/'index.html').read_bytes(),expected)
+        self.assertFalse((out/'node_modules').exists())
+        self.assertEqual(next(f['sha256'] for f in manifest if f['path']=='index.html'),sha(original))
+
+    def test_snapshot_applies_entry_budget(self):
+        for index in range(4):
+            (self.site/f'dir-{index}').mkdir()
+        with patch.object(siteops,'MAX_ENTRIES',3), self.assertRaisesRegex(ValueError,'entry count'):
+            intake(self.site,self.base/'out')
+        self.assertFalse((self.base/'out').exists())
+
+    def test_package_checks_declared_bytes_and_unique_paths(self):
+        file=self.base/'file.txt'
+        file.write_bytes(b'good')
+        row={'path':'file.txt','sha256':sha(file),'bytes':4}
+        manifest={'schema':'kujo.webops-factory.package/v1','files':[row]}
+        package=self.base/'package.json'
+        write(package,manifest)
+        self.assertTrue(verify(self.base)['ok'])
+        write(package,{**manifest,'files':[{**row,'bytes':3}]})
+        with self.assertRaisesRegex(ValueError,'Package drift'):verify(self.base)
+        write(package,{**manifest,'files':[row,{**row,'path':'./file.txt'}]})
+        with self.assertRaisesRegex(ValueError,'Duplicate'):verify(self.base)
+
+    def test_preview_head_keeps_metadata_without_a_body(self):
+        with factory.Server(self.site) as url:
+            port=int(url.rsplit(':',1)[1])
+            with_bytes=(self.site/'index.html').read_bytes()
+            connection=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
+            try:
+                connection.request('GET','/')
+                response=connection.getresponse()
+                self.assertEqual(response.status,200)
+                self.assertEqual(response.read(),with_bytes)
+                connection.request('HEAD','/',headers={'Host':'localhost'})
+                response=connection.getresponse()
+                self.assertEqual(response.status,200)
+                self.assertEqual(response.getheader('Content-Length'),str(len(with_bytes)))
+                self.assertIn("script-src 'none'",response.getheader('Content-Security-Policy'))
+                self.assertEqual(response.read(),b'')
+            finally:connection.close()
+
+    def test_recent_runs_ignores_damaged_states(self):
+        runs=self.base/'runs'
+        good='20261113T131253Z-6e15286b'
+        invalid='20261113T131254Z-6e15286b'
+        (runs/invalid).mkdir(parents=True)
+        (runs/invalid/'state.json').write_text('{')
+        state={'id':good,'title':'Example','status':'approval_required','counts':{}}
+        write(runs/good/'state.json',state)
+        with patch.object(factory,'RUNS',runs):self.assertEqual(factory.recent_runs(),[state])
+
     def test_recorded_example_import_is_verified_and_repeatable(self):
         with patch.object(factory,'RUNS',self.base/'runs'):
             self.assertEqual(factory.import_example(),0)
             self.assertEqual(factory.import_example(),0)
             run=next((self.base/'runs').iterdir());self.assertTrue(verify(run)['ok'])
+            self.assertEqual(run.stat().st_mode & 0o777,0o700)
             (run/'candidate/index.html').write_text('tampered')
             with self.assertRaises(ValueError):factory.import_example()
     def test_package_detects_drift(self):

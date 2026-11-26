@@ -57,7 +57,7 @@ SiteProbe can report additional problems outside this table. Those reports remai
 
 ## Bring your own site
 
-Point a mission at a static export directory, not a framework project or server application. The directory may contain HTML, CSS, SVG, common images, text and XML. Scripts, inline event handlers, frames, symlinks and active HTML embeds are rejected. Hidden files and `node_modules` are not imported. Intake is capped at 120 files and 8 MB; worker context is capped at 150 KB.
+Point a mission at a static export directory, not a framework project or server application. The directory may contain HTML, CSS, SVG, common images, text and XML. Scripts, inline event handlers, frames, symlinks and active HTML embeds are rejected. Hidden files and `node_modules` are not imported. Intake is capped at 120 files, 8 MB, 4,096 entries and 32 directory levels. Worker context is capped at 150 KB.
 
 ```json
 {
@@ -71,7 +71,7 @@ Save this beside `site-export` and pass its path to `npm run factory -- run PATH
 
 ## Inspect the result
 
-Each run lives under `.runtime/runs/<id>/`:
+Each new run has a private directory under `.runtime/runs/<id>/`. The local floor lists the 200 most recent runs.
 
 - `before/` preserves imported bytes; `candidate/` holds the repaired copy.
 - `before-findings.json` and `after-findings.json` show supported checks.

@@ -1,29 +1,73 @@
 #!/usr/bin/env python3
 """Local WebOps run controller. Workers propose data; trusted code applies bounded edits."""
-import argparse, functools, hashlib, json, os, re, shutil, subprocess, sys, threading, time, uuid
+import argparse, functools, hashlib, heapq, json, os, re, shutil, stat, subprocess, sys, threading, time, uuid
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
-from siteops import write,read,sha,confined,intake,audit,apply
+from siteops import write,read,sha,fingerprint,confined,intake,audit,apply
+RUN_ID=re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}")
 ROOT=Path(__file__).resolve().parents[1];RUNTIME=ROOT/'.runtime';DEPS=RUNTIME/'deps';RUNS=RUNTIME/'runs';KUJO=DEPS/'kujo/target/release/kujo'
 CSP="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 SCHEMA={'type':'object','additionalProperties':False,'required':['edits'],'properties':{'edits':{'type':'array','items':{'type':'object','additionalProperties':False,'required':['findingId','value','reason'],'properties':{k:{'type':'string'} for k in ['findingId','value','reason']}}}}}
 REVIEW={'type':'object','additionalProperties':False,'required':['verdict','findings'],'properties':{'verdict':{'type':'string','enum':['pass','revise']},'findings':{'type':'array','items':{'type':'string'}}}}
 
-class Preview(SimpleHTTPRequestHandler):
+class LocalFiles(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
-    def end_headers(self):
-        self.send_header('Content-Security-Policy',CSP);self.send_header('X-Content-Type-Options','nosniff');super().end_headers()
-    def do_GET(self):
-        name=unquote(urlsplit(self.path).path).lstrip('/') or 'index.html'
+
+    def local_path(self):
+        port=self.server.server_port
+        hosts={'127.0.0.1','localhost',f'127.0.0.1:{port}',f'localhost:{port}'}
+        presented=self.headers.get_all('Host',[])
+        if len(presented)!=1 or presented[0].lower() not in hosts:
+            self.send_error(421)
+            return None
+        try:return unquote(urlsplit(self.path).path)
+        except ValueError:self.send_error(400);return None
+
+    def file_response(self,path,policy=None):
         try:
-            p=confined(Path(self.directory),name)
-            if p.is_dir():p=confined(Path(self.directory),name+'/index.html')
-            if not p.is_file():raise ValueError('Not found')
-        except ValueError:self.send_error(404);return
-        super().do_GET()
+            fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        except OSError:
+            self.send_error(404)
+            return
+        with os.fdopen(fd,'rb') as file:
+            info=os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type',self.guess_type(str(path)))
+            self.send_header('Content-Length',str(info.st_size))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            if policy:self.send_header('Content-Security-Policy',policy)
+            self.end_headers()
+            if self.command!='HEAD':
+                remaining=info.st_size
+                try:
+                    while remaining:
+                        chunk=file.read(min(65536,remaining))
+                        if not chunk:break
+                        self.wfile.write(chunk)
+                        remaining-=len(chunk)
+                except (BrokenPipeError,ConnectionResetError):pass
+
     def do_HEAD(self):self.do_GET()
+
+
+class Preview(LocalFiles):
+    def do_GET(self):
+        request_path=self.local_path()
+        if request_path is None:return
+        name=request_path.lstrip('/') or 'index.html'
+        try:
+            path=confined(Path(self.directory),name)
+            if path.is_dir():path=confined(Path(self.directory),name+'/index.html')
+        except (ValueError,OSError):
+            self.send_error(404)
+            return
+        self.file_response(path,CSP)
 
 class Server:
     def __init__(self,root):self.server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Preview,directory=str(root)))
@@ -64,27 +108,46 @@ def package(run):
     files=[]
     for area in ['before','candidate','evidence','proposals','requests','patches']:
         for p in sorted((run/area).rglob('*')):
-            if p.is_file():files.append({'path':p.relative_to(run).as_posix(),'sha256':sha(p),'bytes':p.stat().st_size})
+            if p.is_file():
+                digest,size=fingerprint(p)
+                files.append({'path':p.relative_to(run).as_posix(),'sha256':digest,'bytes':size})
     for name in ['mission.json','intake.json','before-findings.json','after-findings.json','review.json']:
-        p=run/name;files.append({'path':name,'sha256':sha(p),'bytes':p.stat().st_size})
+        digest,size=fingerprint(run/name)
+        files.append({'path':name,'sha256':digest,'bytes':size})
     return write(run/'package.json',{'schema':'kujo.webops-factory.package/v1','status':'approval_required','files':files,'productionMutation':False})
 
 def verify(run):
-    m=read(run/'package.json')
-    if m.get('schema')!='kujo.webops-factory.package/v1' or not m.get('files'):raise ValueError('Invalid package')
-    for f in m['files']:
-        if sha(confined(run,f['path']))!=f['sha256']:raise ValueError('Package drift: '+f['path'])
-    return {'ok':True,'files':len(m['files']),'packageSha256':sha(run/'package.json')}
+    path=confined(run,'package.json')
+    with path.open('rb') as file:payload=file.read(1_048_577)
+    if len(payload)>1_048_576:raise ValueError('Package manifest exceeds 1 MiB')
+    manifest=json.loads(payload)
+    if not isinstance(manifest,dict) or manifest.get('schema')!='kujo.webops-factory.package/v1':
+        raise ValueError('Invalid package')
+    files=manifest.get('files')
+    if not isinstance(files,list) or not 1<=len(files)<=2048:raise ValueError('Invalid package files')
+    seen=set()
+    for entry in files:
+        if not isinstance(entry,dict) or not isinstance(entry.get('path'),str) or not isinstance(entry.get('sha256'),str):
+            raise ValueError('Invalid package file entry')
+        if not re.fullmatch(r'[0-9a-f]{64}',entry['sha256']):raise ValueError('Invalid package digest')
+        file=confined(run,entry['path'])
+        if file==path or file in seen:raise ValueError('Duplicate or self-referencing package file')
+        seen.add(file)
+        if not file.is_file():raise ValueError('Missing package file: '+entry['path'])
+        digest,size=fingerprint(file)
+        if digest!=entry['sha256'] or ('bytes' in entry and (type(entry['bytes']) is not int or size!=entry['bytes'])):
+            raise ValueError('Package drift: '+entry['path'])
+    return {'ok':True,'files':len(files),'packageSha256':hashlib.sha256(payload).hexdigest()}
 
 def import_example():
     source=ROOT/'docs/example-run';verify(source);state=read(source/'state.json');rid=state['id']
-    if not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}',rid):raise ValueError('Invalid recorded run ID')
+    if not RUN_ID.fullmatch(rid):raise ValueError('Invalid recorded run ID')
     target=confined(RUNS,rid)
     if target.exists():
         verify(target)
         if sha(target/'package.json')!=sha(source/'package.json'):raise ValueError('Existing run differs from recorded example')
     else:
-        target.mkdir(parents=True)
+        target.mkdir(parents=True,mode=0o700)
         try:
             for name in [f['path'] for f in read(source/'package.json')['files']]+['package.json','state.json']:
                 src=confined(source,name);dst=confined(target,name);dst.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(src,dst)
@@ -98,7 +161,7 @@ def execute(mission_path,fixture=False):
     mission_path=Path(mission_path).resolve();m=read(mission_path)
     if set(m)-{'title','site','objective','fixtureValues'} or not all(isinstance(m.get(k),str) and m[k].strip() for k in ['title','site','objective']):raise ValueError('Mission needs title, site and objective')
     if len(m['title'])>160 or len(m['objective'])>4000:raise ValueError('Mission text exceeds limits')
-    source=(mission_path.parent/m['site']).resolve();rid=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8];run=RUNS/rid;run.mkdir(parents=True);start=time.monotonic()
+    source=mission_path.parent/m['site'];rid=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8];run=RUNS/rid;run.mkdir(parents=True,mode=0o700);start=time.monotonic()
     state={'id':rid,'title':m['title'],'status':'running','mode':'fixture' if fixture else 'live','stage':0,'stages':[],'counts':{},'providerCalls':0};write(run/'mission.json',m)
     def stage(n,name):state['stage']=n;state['stages'].append({'name':name,'startedAt':datetime.now(timezone.utc).isoformat()});write(run/'state.json',state);print(name,flush=True)
     try:
@@ -134,21 +197,54 @@ def execute(mission_path,fixture=False):
     except Exception as e:state['status']='blocked';state['error']=str(e)
     state['durationSeconds']=round(time.monotonic()-start,3);write(run/'state.json',state);print(json.dumps(state,indent=2));return 0 if state['status']=='approval_required' else 1
 
-class Floor(SimpleHTTPRequestHandler):
-    def log_message(self,*args):pass
+def recent_runs():
+    if not RUNS.is_dir() or RUNS.is_symlink():return []
+    with os.scandir(RUNS) as listing:
+        names=heapq.nlargest(200,(entry.name for entry in listing
+            if RUN_ID.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False)))
+    records=[]
+    for name in names:
+        try:
+            path=confined(RUNS,name+'/state.json')
+            if not path.is_file():continue
+            with path.open('rb') as file:payload=file.read(65_537)
+            if len(payload)>65_536:continue
+            record=json.loads(payload)
+        except (OSError,ValueError):
+            continue
+        if isinstance(record,dict) and record.get('id')==name and isinstance(record.get('title'),str) and isinstance(record.get('counts'),dict) and record.get('status') in ('running','blocked','approval_required'):
+            records.append(record)
+    return records
+
+
+class Floor(LocalFiles):
     def do_GET(self):
-        path=unquote(urlsplit(self.path).path)
+        path=self.local_path()
+        if path is None:return
         if path=='/api/runs':
-            records=[read(p) for p in sorted(RUNS.glob('*/state.json'),reverse=True)];payload=json.dumps(records).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(payload);return
-        if path=='/':p=ROOT/'web/index.html'
-        elif path.startswith('/artifact/'):
-            try:p=confined(RUNS,path[len('/artifact/'):])
-            except ValueError:self.send_error(404);return
-        else:self.send_error(404);return
-        if not p.is_file():self.send_error(404);return
-        self.send_response(200);self.send_header('Content-Type',self.guess_type(str(p)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
-        if path.startswith('/artifact/'):self.send_header('Content-Security-Policy',CSP)
-        self.end_headers();self.wfile.write(p.read_bytes())
+            payload=json.dumps(recent_runs()).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type','application/json')
+            self.send_header('Content-Length',str(len(payload)))
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.end_headers()
+            if self.command!='HEAD':self.wfile.write(payload)
+            return
+        if path=='/':
+            self.file_response(ROOT/'web/index.html')
+            return
+        if path.startswith('/artifact/'):
+            name=path[len('/artifact/'):]
+            run_id,separator,_=name.partition('/')
+            if not separator or not RUN_ID.fullmatch(run_id) or RUNS.is_symlink():
+                self.send_error(404)
+                return
+            try:artifact=confined(RUNS,name)
+            except (ValueError,OSError):self.send_error(404);return
+            self.file_response(artifact,CSP)
+            return
+        self.send_error(404)
 
 def doctor():
     required=[KUJO,ROOT/'node_modules/.bin/codex',DEPS/'siteprobe/siteprobe',DEPS/'lens/lens',DEPS/'lens/bridge/node_modules/playwright-core/package.json',DEPS/'kujo-agents/webops/site-qa-operator/AGENT.md']
