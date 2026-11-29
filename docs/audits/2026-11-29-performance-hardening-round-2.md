@@ -41,3 +41,5 @@ Existing dependency pins, environment settings and sibling contracts remain comp
 The controller regression exercises all proposal roles and review with equivalent evidence and one context build. Existing cases cover safe repairs, hashing, preview and package drift.
 
 Passed `python3 -m unittest discover -s tests -p test_factory.py` and `npm run verify`. `git diff --check` passed.
+
+After `npm ci --ignore-scripts --prefer-offline` and `npm_config_prefer_offline=true npm run setup`, `npm run factory -- run examples/studio.json --fixture` passed with real SiteProbe and Lens checks. The scenario repaired five findings, produced a verified local package and made zero provider calls.
