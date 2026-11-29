@@ -92,14 +92,15 @@ def evidence(run,site,label):
 
 def propose(run,key,role,task,data,schema,fixture=False):
     request={'role':role,'task':task,'data':data,'schema':schema};write(run/'requests'/f'{key}.json',request)
-    if len(json.dumps(request))>150000:raise ValueError('Worker context exceeds 150 KB limit')
+    encoded=json.dumps(request)
+    if len(encoded)>150000:raise ValueError('Worker context exceeds 150 KB limit')
     if fixture:
         if schema==REVIEW:proposal={'verdict':'pass','findings':[]}
         else:
             values=read(run/'mission.json').get('fixtureValues',{});proposal={'edits':[{'findingId':f['id'],'value':values[f['file']+':'+f['kind']],'reason':'Explicit fixture repair for offline testing.'} for f in data['findings']]}
         response={'proposal':proposal,'provider':'fixture','role':role,'usage':[]}
     else:
-        p=subprocess.run(['node',str(ROOT/'scripts/propose.mjs')],input=json.dumps(request),text=True,capture_output=True,timeout=510)
+        p=subprocess.run(['node',str(ROOT/'scripts/propose.mjs')],input=encoded,text=True,capture_output=True,timeout=510)
         if p.returncode:raise ValueError('Live worker failed; check login and model access')
         response=json.loads(p.stdout);proposal=response['proposal']
     write(run/'proposals'/f'{key}.json',response);return proposal
@@ -157,6 +158,23 @@ def import_example():
     print('Imported recorded live example: '+rid+' (no new model execution)')
     return 0
 
+def site_context(snapshot, manifest):
+    expected = {entry['path']: entry['sha256'] for entry in manifest}
+
+    def captured_text(file):
+        relative = file.relative_to(snapshot).as_posix()
+        raw = file.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != expected.get(relative):
+            raise ValueError('Intake snapshot changed during run')
+        return raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+
+    return {
+        'pages': {p.relative_to(snapshot).as_posix(): captured_text(p) for p in snapshot.rglob('*.html')},
+        'availableFiles': list(expected),
+        'illustrations': {p.name: captured_text(p) for p in snapshot.rglob('*.svg') if p.stat().st_size < 20000},
+    }
+
+
 def execute(mission_path,fixture=False):
     mission_path=Path(mission_path).resolve();m=read(mission_path)
     if set(m)-{'title','site','objective','fixtureValues'} or not all(isinstance(m.get(k),str) and m[k].strip() for k in ['title','site','objective']):raise ValueError('Mission needs title, site and objective')
@@ -168,10 +186,11 @@ def execute(mission_path,fixture=False):
         stage(0,'Snapshot');manifest=intake(source,run/'before');write(run/'intake.json',manifest);shutil.copytree(run/'before',run/'candidate')
         stage(1,'Inspect');before=audit(run/'before');write(run/'before-findings.json',before);state['counts']={'before':len(before),'after':None,'pages':len(list((run/'before').rglob('*.html')))};write(run/'state.json',state);evidence(run,run/'before','before')
         stage(2,'Propose');edits=[]
+        context=site_context(run/'before',manifest)
         for role,kinds in [('metadata-auditor',['title','description']),('link-health-auditor',['broken_link']),('accessibility-auditor',['image_alt'])]:
             findings=[f for f in before if f['kind'] in kinds]
             if not findings:continue
-            data={'objective':m['objective'],'findings':findings,'pages':{p.relative_to(run/'before').as_posix():p.read_text() for p in (run/'before').rglob('*.html')},'availableFiles':[f['path'] for f in manifest],'illustrations':{p.name:p.read_text() for p in (run/'before').rglob('*.svg') if p.stat().st_size<20000}}
+            data={'objective':m['objective'],'findings':findings,**context}
             proposal=propose(run,role,role,'Propose one repair for each supplied finding. Use only its findingId, a plain-text value, and reason. Titles and descriptions must fit the actual page. Image alternatives must describe only clearly identifiable elements in the supplied SVG/content. Prefer a short conservative description; omit ambiguous objects rather than guessing tools, people, or activities. Link targets must be existing local HTML paths. No markup, commands, new files, or external URLs. The trusted controller applies values only to a disposable candidate copy.',data,SCHEMA,fixture)
             if set(proposal)!={'edits'} or not isinstance(proposal['edits'],list):raise ValueError('Invalid proposal')
             allowed={f['id'] for f in findings}
@@ -182,12 +201,13 @@ def execute(mission_path,fixture=False):
         patch=''
         for entry in manifest:
             rel=entry['path'];a=confined(run/'before',rel);b=confined(run/'candidate',rel)
-            if sha(a)!=sha(b):patch+=''.join(difflib.unified_diff(a.read_text().splitlines(True),b.read_text().splitlines(True),fromfile='a/'+rel,tofile='b/'+rel))
+            if sha(a)!=entry['sha256']:raise ValueError('Intake snapshot changed during run')
+            if entry['sha256']!=sha(b):patch+=''.join(difflib.unified_diff(a.read_text().splitlines(True),b.read_text().splitlines(True),fromfile='a/'+rel,tofile='b/'+rel))
         write(run/'patches/repairs.diff',patch);write(run/'patches/edits.json',edits)
         stage(4,'Verify');after=audit(run/'candidate');write(run/'after-findings.json',after);state['counts']['after']=len(after);state['counts']['repaired']=len(before)-len(after);write(run/'state.json',state);proof=evidence(run,run/'candidate','after')
         if after:raise ValueError('Candidate still has supported findings; no approval package produced')
         if proof['lensExitCode']!=0:raise ValueError('Candidate browser checks still report errors; no approval package produced')
-        review=propose(run,'independent-review','site-qa-operator','Independently review the proposed text and exact diff for unsupported claims, wrong link targets, invented image descriptions, loss of meaning or harmful changes. Deterministic checks already passed. Return pass only if no substantive issue remains; this is model review, not human approval.',{'objective':m['objective'],'diff':patch,'beforeFindings':before,'afterFindings':after,'edits':edits,'sourcePages':{p.relative_to(run/'before').as_posix():p.read_text() for p in (run/'before').rglob('*.html')},'availableFiles':[f['path'] for f in manifest],'illustrations':{p.name:p.read_text() for p in (run/'before').rglob('*.svg') if p.stat().st_size<20000}},REVIEW,fixture)
+        review=propose(run,'independent-review','site-qa-operator','Independently review the proposed text and exact diff for unsupported claims, wrong link targets, invented image descriptions, loss of meaning or harmful changes. Deterministic checks already passed. Return pass only if no substantive issue remains; this is model review, not human approval.',{'objective':m['objective'],'diff':patch,'beforeFindings':before,'afterFindings':after,'edits':edits,'sourcePages':context['pages'],'availableFiles':context['availableFiles'],'illustrations':context['illustrations']},REVIEW,fixture)
         if set(review)!={'verdict','findings'} or review['verdict'] not in ['pass','revise'] or not isinstance(review['findings'],list) or any(not isinstance(x,str) for x in review['findings']):raise ValueError('Invalid review')
         write(run/'review.json',review);state['providerCalls']+=0 if fixture else 1
         if review['verdict']!='pass' or review['findings']:raise ValueError('Independent reviewer requested revision; inspect review.json and rerun with clarified mission')

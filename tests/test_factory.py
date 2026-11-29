@@ -29,6 +29,26 @@ class ContractTests(unittest.TestCase):
         edits=[{'findingId':f['id'],'value':'Reviewed copy','reason':'Regression fixture'} for f in findings]
         self.assertEqual(apply(root,findings,edits),8)
         self.assertEqual(audit(root),[])
+    def test_roles_and_review_share_the_verified_snapshot_context(self):
+        mission=self.base/'mission.json'
+        sample=read(ROOT/'examples/studio.json')
+        write(mission,{**sample,'site':self.site.name})
+        requests={}
+        original=factory.propose
+
+        def proposal(run,key,role,task,data,schema,fixture):
+            requests[key]=data
+            return original(run,key,role,task,data,schema,fixture)
+
+        with patch.object(factory,'RUNS',self.base/'runs'), patch.object(factory,'evidence',return_value={'lensExitCode':0}), patch.object(factory,'site_context',wraps=factory.site_context) as context, patch.object(factory,'propose',side_effect=proposal):
+            self.assertEqual(factory.execute(mission,fixture=True),0)
+        context.assert_called_once()
+        review=requests['independent-review']
+        for key in ['metadata-auditor','link-health-auditor','accessibility-auditor']:
+            self.assertEqual(requests[key]['pages'],review['sourcePages'])
+            self.assertEqual(requests[key]['illustrations'],review['illustrations'])
+            self.assertEqual(requests[key]['availableFiles'],review['availableFiles'])
+
     def test_repairs_clear_supported_checks(self):apply(self.site,audit(self.site),self.edits());self.assertEqual(audit(self.site),[])
     def test_source_snapshot_is_independent(self):
         snapshot=self.base/'snapshot';manifest=intake(self.site,snapshot);apply(snapshot,audit(snapshot),self.edits());self.assertEqual(len(audit(self.site)),5);self.assertEqual(len(manifest),5)
