@@ -137,20 +137,34 @@ def head_end(text):
 
 def audit(root):
     root=Path(root);findings=[]
-    def add(file,kind,tag=None):
-        ordinal=sum(1 for f in findings if f['file']==file and f['kind']==kind);key=f"{file}:{kind}:{ordinal}";fid=hashlib.sha256(key.encode()).hexdigest()[:12]
-        findings.append({'id':fid,'file':file,'kind':kind,'tag':tag,'sourceSha256':sha(root/file),'severity':'error' if kind=='broken_link' else 'warning','label':{'title':'Page needs a title','description':'Page needs a search description','image_alt':'Image needs a text alternative','broken_link':'Internal link leads to a missing page'}[kind]})
     for p in sorted(root.rglob('*.html')):
-        text=p.read_text();file=p.relative_to(root).as_posix();parsed=Tags(text);tags=parsed.tags
+        raw=p.read_bytes()
+        # Match text-mode newline handling for repair offsets while hashing exact bytes.
+        text=raw.decode('utf-8').replace('\r\n','\n').replace('\r','\n')
+        file=p.relative_to(root).as_posix()
+        source_hash=None
+        ordinals={}
+
+        def add(kind,tag=None):
+            nonlocal source_hash
+            if source_hash is None:
+                source_hash=hashlib.sha256(raw).hexdigest()
+            ordinal=ordinals.get(kind,0)
+            ordinals[kind]=ordinal+1
+            key=f"{file}:{kind}:{ordinal}"
+            fid=hashlib.sha256(key.encode()).hexdigest()[:12]
+            findings.append({'id':fid,'file':file,'kind':kind,'tag':tag,'sourceSha256':source_hash,'severity':'error' if kind=='broken_link' else 'warning','label':{'title':'Page needs a title','description':'Page needs a search description','image_alt':'Image needs a text alternative','broken_link':'Internal link leads to a missing page'}[kind]})
+
+        parsed=Tags(text);tags=parsed.tags
         title=title_span(text,parsed)
-        if title is None or not text[title[0]:title[1]].strip():add(file,'title')
+        if title is None or not text[title[0]:title[1]].strip():add('title')
         metas=[t for t in tags if t['tag']=='meta' and str(t['attrs'].get('name','')).lower()=='description']
-        if not metas or not str(metas[0]['attrs'].get('content') or '').strip():add(file,'description',metas[0] if metas else None)
+        if not metas or not str(metas[0]['attrs'].get('content') or '').strip():add('description',metas[0] if metas else None)
         for t in tags:
-            if t['tag']=='img' and 'alt' not in t['attrs']:add(file,'image_alt',t)
+            if t['tag']=='img' and 'alt' not in t['attrs']:add('image_alt',t)
             if t['tag']=='a' and t['attrs'].get('href'):
                 target=local_target(root,file,t['attrs']['href'])
-                if target is not None and not target.is_file():add(file,'broken_link',t)
+                if target is not None and not target.is_file():add('broken_link',t)
     return findings
 
 def plain(value,maxlen):

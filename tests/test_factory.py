@@ -13,6 +13,22 @@ class ContractTests(unittest.TestCase):
     def edits(self):
         values=read(ROOT/'examples/studio.json')['fixtureValues'];return [{'findingId':f['id'],'value':values[f['file']+':'+f['kind']],'reason':'Fixture repair'} for f in audit(self.site)]
     def test_example_has_five_findings(self):self.assertEqual(len(audit(self.site)),5)
+    def test_audit_binds_exact_bytes_and_keeps_per_page_kind_ordinals(self):
+        root=self.base/'audit'
+        root.mkdir()
+        raw='<html>\r\n<head></head>\r\n<body>café\r\n<img src="image.png"><img src="image.png">\r\n</body></html>'.encode()
+        for name in ['a.html','b.html']:
+            (root/name).write_bytes(raw)
+        findings=audit(root)
+        expected=[]
+        for name in ['a.html','b.html']:
+            for kind,ordinal in [('title',0),('description',0),('image_alt',0),('image_alt',1)]:
+                expected.append(hashlib.sha256(f'{name}:{kind}:{ordinal}'.encode()).hexdigest()[:12])
+        self.assertEqual([f['id'] for f in findings],expected)
+        self.assertEqual({f['sourceSha256'] for f in findings},{hashlib.sha256(raw).hexdigest()})
+        edits=[{'findingId':f['id'],'value':'Reviewed copy','reason':'Regression fixture'} for f in findings]
+        self.assertEqual(apply(root,findings,edits),8)
+        self.assertEqual(audit(root),[])
     def test_repairs_clear_supported_checks(self):apply(self.site,audit(self.site),self.edits());self.assertEqual(audit(self.site),[])
     def test_source_snapshot_is_independent(self):
         snapshot=self.base/'snapshot';manifest=intake(self.site,snapshot);apply(snapshot,audit(snapshot),self.edits());self.assertEqual(len(audit(self.site)),5);self.assertEqual(len(manifest),5)
