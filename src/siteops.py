@@ -46,8 +46,9 @@ def confined(root,relative):
 
 class Tags(HTMLParser):
     def __init__(self,text):
-        super().__init__(convert_charrefs=True);self.tags=[];self.ends=[];self.offsets=[0]
-        for line in text.splitlines(keepends=True):self.offsets.append(self.offsets[-1]+len(line))
+        super().__init__(convert_charrefs=True);self.tags=[];self.ends=[]
+        # HTMLParser advances getpos() on LF only. Unicode separators are text.
+        self.offsets=[0]+[match.end() for match in re.finditer('\n',text)]
         self.feed(text)
     def handle_starttag(self,tag,attrs):
         line,col=self.getpos();self.tags.append({'tag':tag,'attrs':dict(attrs),'start':self.offsets[line-1]+col,'raw':self.get_starttag_text()})

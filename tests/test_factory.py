@@ -81,6 +81,18 @@ class ContractTests(unittest.TestCase):
                 intake(source,rejected)
         self.assertFalse(rejected.exists())
 
+    def test_repair_offsets_preserve_unicode_separators_and_crlf_input(self):
+        root=self.base/'unicode'
+        root.mkdir()
+        page=root/'index.html'
+        page.write_bytes('<html>\r\n<head><title>Site</title><meta name="description" content="Paths"></head>\r\n<body><p>Alpha\u2028Beta\u0085Gamma</p>\r\n<img src="x.png">\r\n</body></html>'.encode('utf-8'))
+        findings=audit(root)
+        self.assertEqual([finding['kind'] for finding in findings],['image_alt'])
+        self.assertEqual(apply(root,findings,[{'findingId':findings[0]['id'],'value':'A workshop','reason':'Verified description'}]),1)
+        self.assertIn('Alpha\u2028Beta\u0085Gamma',page.read_text())
+        self.assertIn('alt="A workshop"',page.read_text())
+        self.assertEqual(audit(root),[])
+
     def test_repairs_clear_supported_checks(self):apply(self.site,audit(self.site),self.edits());self.assertEqual(audit(self.site),[])
     def test_source_snapshot_is_independent(self):
         snapshot=self.base/'snapshot';manifest=intake(self.site,snapshot);apply(snapshot,audit(snapshot),self.edits());self.assertEqual(len(audit(self.site)),5);self.assertEqual(len(manifest),5)
