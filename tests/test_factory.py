@@ -65,6 +65,22 @@ class ContractTests(unittest.TestCase):
         shutil.copyfile(root/'target.html',root/'nested/target.html')
         self.assertEqual(audit(root),[])
 
+    def test_intake_validates_without_collecting_audit_tags_and_preserves_bytes(self):
+        source=self.base/'intake-source'
+        source.mkdir()
+        html=b'<html>\r\n<head></head><body><img src="photo.png" /></body></html>'
+        page=source/'index.html'
+        page.write_bytes(html)
+        with patch.object(siteops,'Tags',side_effect=AssertionError('audit tag collection')):
+            destination=self.base/'accepted'
+            self.assertEqual(intake(source,destination),[{'path':'index.html','sha256':hashlib.sha256(html).hexdigest()}])
+            self.assertEqual((destination/'index.html').read_bytes(),html)
+            page.write_bytes(b'<html><img onload="blocked" /></html>')
+            rejected=self.base/'rejected'
+            with self.assertRaisesRegex(ValueError,'Inline event handlers'):
+                intake(source,rejected)
+        self.assertFalse(rejected.exists())
+
     def test_repairs_clear_supported_checks(self):apply(self.site,audit(self.site),self.edits());self.assertEqual(audit(self.site),[])
     def test_source_snapshot_is_independent(self):
         snapshot=self.base/'snapshot';manifest=intake(self.site,snapshot);apply(snapshot,audit(snapshot),self.edits());self.assertEqual(len(audit(self.site)),5);self.assertEqual(len(manifest),5)

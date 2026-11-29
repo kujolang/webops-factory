@@ -55,6 +55,18 @@ class Tags(HTMLParser):
     def handle_endtag(self,tag):
         line,col=self.getpos();self.ends.append({'tag':tag,'start':self.offsets[line-1]+col})
 
+class StaticMarkup(HTMLParser):
+    def handle_starttag(self, tag, attrs):
+        if tag in {'script','iframe','object','embed','base','foreignobject'} or (
+            tag=='meta' and any(key=='http-equiv' for key,_ in attrs)
+        ):
+            raise ValueError('Active HTML is outside the static-site contract')
+        if any(key.startswith('on') for key,_ in attrs):
+            raise ValueError('Inline event handlers are outside the contract')
+
+    handle_startendtag = handle_starttag
+
+
 def intake(source,destination):
     # Keep each path component bound to its opened directory while snapshotting.
     directory_flags=os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW
@@ -87,15 +99,15 @@ def intake(source,destination):
                     info=os.fstat(file.fileno())
                     if not stat.S_ISREG(info.st_mode):raise ValueError('Site entry changed type: '+str(path))
                     if info.st_size>remaining:raise ValueError('Site exceeds intake bounds')
-                    data=file.read(remaining+1)
+                    data=file.read(info.st_size+1)
+                    after=os.fstat(file.fileno())
+                    if len(data)!=info.st_size or (
+                        after.st_size,after.st_mtime_ns,after.st_ctime_ns
+                    )!=(info.st_size,info.st_mtime_ns,info.st_ctime_ns):
+                        raise ValueError('Site file changed during intake: '+str(path))
                 total+=len(data)
-                if total>MAX_BYTES:raise ValueError('Site exceeds intake bounds')
                 if path.suffix.lower() in {'.html','.svg'}:
-                    for tag in Tags(data.decode('utf-8')).tags:
-                        if tag['tag'] in {'script','iframe','object','embed','base','foreignobject'} or (tag['tag']=='meta' and 'http-equiv' in tag['attrs']):
-                            raise ValueError('Active HTML is outside the static-site contract')
-                        if any(key.startswith('on') for key in tag['attrs']):
-                            raise ValueError('Inline event handlers are outside the contract')
+                    StaticMarkup().feed(data.decode('utf-8'))
                 files.append((path.as_posix(),data))
 
     if Path(source).is_symlink() or not Path(source).is_dir():raise ValueError('Site must be a real directory')
