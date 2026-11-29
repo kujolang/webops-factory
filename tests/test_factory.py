@@ -49,6 +49,22 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(requests[key]['illustrations'],review['illustrations'])
             self.assertEqual(requests[key]['availableFiles'],review['availableFiles'])
 
+    def test_repeated_link_lookup_preserves_occurrences_and_refreshes_next_audit(self):
+        root=self.base/'links'
+        (root/'nested').mkdir(parents=True)
+        html='<html><head><title>Links</title><meta name="description" content="Paths"></head><body>'
+        html+='<a href="target.html">Target</a>'*3+'</body></html>'
+        (root/'index.html').write_text(html)
+        (root/'nested/index.html').write_text(html)
+        (root/'target.html').write_text('<title>Target</title><meta name="description" content="Path">')
+        with patch.object(siteops,'local_target',wraps=siteops.local_target) as resolve:
+            findings=audit(root)
+            self.assertEqual(resolve.call_count,2)
+        self.assertEqual([f['file'] for f in findings],['nested/index.html']*3)
+        self.assertEqual(len({f['id'] for f in findings}),3)
+        shutil.copyfile(root/'target.html',root/'nested/target.html')
+        self.assertEqual(audit(root),[])
+
     def test_repairs_clear_supported_checks(self):apply(self.site,audit(self.site),self.edits());self.assertEqual(audit(self.site),[])
     def test_source_snapshot_is_independent(self):
         snapshot=self.base/'snapshot';manifest=intake(self.site,snapshot);apply(snapshot,audit(snapshot),self.edits());self.assertEqual(len(audit(self.site)),5);self.assertEqual(len(manifest),5)

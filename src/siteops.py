@@ -144,6 +144,7 @@ def audit(root):
         file=p.relative_to(root).as_posix()
         source_hash=None
         ordinals={}
+        broken_links={}
 
         def add(kind,tag=None):
             nonlocal source_hash
@@ -163,8 +164,13 @@ def audit(root):
         for t in tags:
             if t['tag']=='img' and 'alt' not in t['attrs']:add('image_alt',t)
             if t['tag']=='a' and t['attrs'].get('href'):
-                target=local_target(root,file,t['attrs']['href'])
-                if target is not None and not target.is_file():add('broken_link',t)
+                href=t['attrs']['href']
+                # This page is audited from a static snapshot. Preserve a finding
+                # for every link occurrence even when its destination is shared.
+                if href not in broken_links:
+                    target=local_target(root,file,href)
+                    broken_links[href]=target is not None and not target.is_file()
+                if broken_links[href]:add('broken_link',t)
     return findings
 
 def plain(value,maxlen):
