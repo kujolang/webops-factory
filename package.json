@@ -19,7 +19,7 @@
     "verify:floor": "node scripts/browser-check.mjs"
   },
   "dependencies": {
-    "@kujolang/kujo-runtime": "1.9.0",
+    "@kujolang/kujo-runtime": "1.11.0",
     "@openai/codex": "0.144.4",
     "playwright": "1.61.1"
   },
