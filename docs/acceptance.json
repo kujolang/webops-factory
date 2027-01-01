@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "build": "53c4e8c673378517f7ecbb4b54f90445622fdce39f8e2b671c95063588cc8ec6",
+  "build": "490ff49bc0797cb7be7b3161b54a22d5388f029cac398d903e4666a2919ca5e4",
   "results": {
     "W01": {
       "expected": "Legacy Studio, recorded v1 import, package verification and existing tests pass.",
@@ -293,7 +293,7 @@
         "docs/qualification-runs.json": "aae4e9a77c4e8849ae3bdfff74598223c90f4081027d7fa198cc4e7c256aa0ea",
         "docs/OPERATOR.md": "dbbe5137fbde2c8f7127593c71ed45c33080006c78b7848234e3a9e5d0398e2a",
         "docs/audits/repository-hardening.md": "a1dea91e2879d89a48cde623e76d0da24368faf03b19ccda4ad001f6ccffc51e",
-        "README.md": "f1be31dc8f71d26de42cacaa04b863e285562ce476427fa2357bcb3eb77a11bc"
+        "README.md": "094423ecd7d5fee9a098981b6cb95314479705e0b7ef72b48d5bd0696469bc7f"
       }
     }
   }

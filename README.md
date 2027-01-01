@@ -1,6 +1,6 @@
 # Kujo WebOps Factory
 
-[![Version](https://img.shields.io/badge/version-0.1.1-black)](package.json)
+[![Version](https://img.shields.io/badge/version-0.2.0-black)](package.json)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
 [![Verification](https://img.shields.io/github/actions/workflow/status/kujolang/webops-factory/verify.yml?branch=main&label=verification&color=black)](https://github.com/kujolang/webops-factory/actions/workflows/verify.yml)
@@ -19,7 +19,7 @@ The visual floor shows the handoffs, repair values, reasons, browser screenshots
 
 ![The WebOps Factory floor](docs/factory-floor.png)
 
-## Qualified upgrade
+## WebOps Factory 0.2.0
 
 All 18 scoped checks passed, including an authorized Studio run. Run `python3 scripts/readiness.py` to check the retained evidence.
 
