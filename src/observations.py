@@ -4,7 +4,7 @@ from collections import defaultdict, Counter
 from datetime import date
 import hashlib, json, re
 from urllib.parse import urlsplit, unquote
-from siteops import Tags, title_span, local_target, audit
+from siteops import audit
 
 
 def digest(value):
@@ -21,7 +21,8 @@ def route(url):
 def analyze(root):
     pages = {}
     meta = defaultdict(list)
-    links = []
+    fragments = []
+    incoming = set()
     extra = []
 
     def add(file, kind, detail):
@@ -35,17 +36,13 @@ def analyze(root):
             )
         )
 
-    for p in sorted(root.rglob("*.html")):
-        file = p.relative_to(root).as_posix()
-        text = p.read_bytes().decode()
-        parsed = Tags(text)
-        tags = parsed.tags
+    def observe_page(file, text, tags, span, destinations):
+        # Use exactly the bytes and local destinations used for the repair audit.
         ids = {t["attrs"]["id"] for t in tags if t["attrs"].get("id")}
         lang = next((t["attrs"].get("lang") for t in tags if t["tag"] == "html"), None)
         pages[file] = dict(lang=lang, ids=ids)
         if not lang:
             add(file, "language", "missing lang")
-        span = title_span(text, parsed)
         if span:
             meta["title", text[slice(*span)].strip().casefold()].append(file)
         headings = []
@@ -66,7 +63,16 @@ def analyze(root):
             if k == "link" and "canonical" in (a.get("rel") or "").lower().split():
                 canonical.append(a.get("href"))
             if k == "a" and a.get("href"):
-                links.append((file, a["href"]))
+                href = a["href"]
+                url = urlsplit(href)
+                if url.scheme or url.netloc:
+                    continue
+                dest = destinations.get(url.path) if url.path else file
+                if dest is not None:
+                    if dest != file:
+                        incoming.add(dest)
+                    if url.fragment:
+                        fragments.append((file, dest, href, unquote(url.fragment)))
         if headings.count(1) != 1 or any(
             b > a + 1 for a, b in zip(headings, headings[1:])
         ):
@@ -75,27 +81,17 @@ def analyze(root):
             add(file, "canonical", canonical)
         if noindex and canonical:
             add(file, "indexability", "noindex with canonical, check intent")
+
+    findings = audit(root.resolve(), on_page=observe_page)
     for (kind, value), files in meta.items():
         if value and len(files) > 1:
             for f in set(files):
                 add(f, "duplicate_" + kind, value[:180])
-    incoming = set()
-    for file, href in links:
-        target = local_target(root, file, href)
-        if target is None:
-            if not href.startswith("#"):
-                continue
-            dest = file
-        else:
-            dest = target.relative_to(root.resolve()).as_posix()
-        if file != dest:
-            incoming.add(dest)
-        fragment = unquote(urlsplit(href).fragment)
+    for file, dest, href, fragment in fragments:
         if fragment and dest in pages and fragment not in pages[dest]["ids"]:
             add(file, "fragment", href)
     for file in sorted(set(pages) - incoming - {"index.html"}):
         add(file, "orphan", "no incoming HTML link")
-    findings = audit(root)
     owners = {
         "title": "metadata-auditor",
         "description": "metadata-auditor",

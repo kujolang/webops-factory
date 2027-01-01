@@ -148,8 +148,9 @@ def head_end(text):
     if end is None:raise ValueError('Missing head boundary')
     return end
 
-def audit(root):
+def audit(root, *, on_page=None):
     root=Path(root);findings=[]
+    resolved_root=root.resolve() if on_page else None
     for p in sorted(root.rglob('*.html')):
         raw=p.read_bytes()
         # Preserve source offsets including CRLF.
@@ -158,6 +159,7 @@ def audit(root):
         source_hash=None
         ordinals={}
         broken_links={}
+        destinations={}
 
         def add(kind,tag=None):
             nonlocal source_hash
@@ -185,7 +187,11 @@ def audit(root):
                 if u.path not in broken_links:
                     target=local_target(root,file,href)
                     broken_links[u.path]=target is not None and not target.is_file()
+                    if on_page and target is not None:
+                        destinations[u.path]=target.relative_to(resolved_root).as_posix()
                 if broken_links[u.path]:add('broken_link',t)
+        if on_page:
+            on_page(file,text,tags,title,destinations)
     return findings
 
 def plain(value,maxlen):
