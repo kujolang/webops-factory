@@ -1,8 +1,9 @@
 """Immutable local packets. Checksums are integrity evidence only."""
 
-from siteops import read, write, sha, fingerprint
+from siteops import read, write, sha, fingerprint, plain
 from observations import digest
-import os, stat
+import os, stat, re
+from datetime import datetime
 
 
 def inventory(root):
@@ -103,6 +104,40 @@ def verify_report(root, files, state, pages, phase, *, include_report=False):
             ):
                 raise ValueError("Screenshot drift")
     return set(rendered), report if include_report else findings
+
+
+def verify_origin(entry):
+    plain(entry.get("provenance"), 600)
+    plain(entry.get("reason"), 600)
+    if not re.fullmatch("[a-f0-9]{64}", plain(entry.get("reviewedPacket"), 64)):
+        raise ValueError("Invalid reviewed packet")
+    if datetime.fromisoformat(plain(entry.get("recordedAt"), 64)).tzinfo is None:
+        raise ValueError("Missing decision time zone")
+
+
+def verify_attribution(review, decision, plan, state):
+    """Keep historical packets readable and validate the new typed attestations."""
+    reviewer = review.get("reviewer", "")
+    if any(k in review for k in ("reviewerType", "provenance", "reviewedPacket")):
+        reviewer = plain(reviewer, 120)
+        verify_origin(review)
+        if (review.get("reviewerType") not in ("human", "agent")
+                or reviewer.casefold() == plan.get("author", "").strip().casefold()
+                or review["verdict"] not in ("pass", "revise")):
+            raise ValueError("Invalid independent reviewer")
+        if decision is None and review["reviewedPacket"] != state.get("parentDigest"):
+            raise ValueError("Reviewer packet mismatch")
+        if decision is not None and decision.get("actorType") != "human":
+            raise ValueError("Human owner decision required")
+    if decision is not None and any(
+        k in decision for k in ("actorType", "provenance", "reviewedPacket")
+    ):
+        actor = plain(decision.get("actor"), 120)
+        verify_origin(decision)
+        if (decision.get("actorType") != "human"
+                or actor.casefold() == reviewer.strip().casefold()
+                or decision["reviewedPacket"] != state.get("parentDigest")):
+            raise ValueError("Invalid owner decision")
 
 
 def verify_packet(root, *, include_report=False):
@@ -213,6 +248,7 @@ def verify_packet(root, *, include_report=False):
                 or state["mode"] == "fixture"
             ):
                 raise ValueError("Missing independent review")
+            decision = None
             if status in ("accepted", "rejected"):
                 decision = read(root / "decision.json")
                 if (
@@ -220,6 +256,7 @@ def verify_packet(root, *, include_report=False):
                     or decision["decision"] != status
                 ):
                     raise ValueError("Decision drift")
+            verify_attribution(review, decision, plan, state)
     elif status not in ("blocked", "cancelled"):
         raise ValueError("Unknown packet outcome")
     if not required <= files.keys():

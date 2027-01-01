@@ -2,6 +2,7 @@
 
 import sys, json, shutil, tempfile
 from pathlib import Path
+from datetime import datetime, timezone
 from siteops import read, write, sha, plain
 import factory as core
 from mission import controller_hash, run_path, plan, load, lock, identify, execute
@@ -40,6 +41,8 @@ def summary(key):
     state["packet"] = receipt["sha256"]
     if (root / "review.json").exists():
         state["review"] = read(root / "review.json")
+    if (root / "decision.json").exists():
+        state["decision"] = read(root / "decision.json")
     return state
 
 
@@ -87,7 +90,15 @@ def comparison(old, new, earlier=None):
     )
 
 
-def transition(key, action, actor, reason, expected):
+def transition(key, action, actor, reason, expected, actor_type="human", provenance=None):
+    if action not in ("pass", "revise", "accepted", "rejected"):
+        raise ValueError("Unknown decision")
+    if actor_type not in ("agent", "human"):
+        raise ValueError("Identify a human or agent")
+    if actor_type == "agent" and action in ("accepted", "rejected"):
+        raise ValueError("Only a human owner may accept or reject")
+    actor = plain(actor, 120)
+    reason = plain(reason, 600)
     root = verified(key)
     state = read(root / "state.json")
     with lock(state["siteId"]):
@@ -112,17 +123,24 @@ def transition(key, action, actor, reason, expected):
         if (root.parent.parent / "locks" / (key + ".next")).exists():
             raise ValueError("Already superseded")
         review = read(root / "review.json")
+        if provenance is None:
+            if actor_type == "agent" or review.get("reviewerType") == "agent":
+                raise ValueError("Agent workflows require explicit provenance")
+            provenance = "Direct human CLI attestation"
+        provenance = plain(provenance, 600)
+        recorded = datetime.now(timezone.utc).isoformat()
         if action in ("pass", "revise"):
             if state["status"] != "pending_review":
                 raise ValueError("Expected pending review")
-            if (
-                plain(actor, 120).casefold()
-                == read(root / "plan.json").get("author", "").casefold()
-            ):
+            if actor.casefold() == plan_snapshot.get("author", "").strip().casefold():
                 raise ValueError("Require a separate reviewer")
             review.update(
-                reviewer=plain(actor, 120),
-                reason=plain(reason, 600),
+                reviewer=actor,
+                reviewerType=actor_type,
+                recordedAt=recorded,
+                provenance=provenance,
+                reviewedPacket=expected,
+                reason=reason,
                 verdict=action,
                 findings=[] if action == "pass" else [reason],
             )
@@ -130,6 +148,8 @@ def transition(key, action, actor, reason, expected):
         else:
             if state["status"] != "approval_required":
                 raise ValueError("Expected independent pass")
+            if actor.casefold() == review.get("reviewer", "").strip().casefold():
+                raise ValueError("Owner must differ from reviewer")
             status = action
         destination = run_path(identify())
         with tempfile.TemporaryDirectory(dir=core.RUNS) as tmp:
@@ -146,8 +166,12 @@ def transition(key, action, actor, reason, expected):
                     dict(
                         binding=review["binding"],
                         decision=action,
-                        actor=plain(actor, 120),
-                        reason=plain(reason, 600),
+                        actor=actor,
+                        actorType=actor_type,
+                        recordedAt=recorded,
+                        provenance=provenance,
+                        reviewedPacket=expected,
+                        reason=reason,
                     ),
                 )
             seal(child)
@@ -241,6 +265,8 @@ def commands(sub):
             s.add_argument("action", choices=["pass", "revise", "accepted", "rejected"])
             s.add_argument("--digest", required=True)
             s.add_argument("--reason", required=True)
+            s.add_argument("--actor-type", choices=["human", "agent"], default="human")
+            s.add_argument("--provenance", help="Origin of the judgment, required for agent workflows")
         if name in ("review", "revise"):
             s.add_argument("--actor", required=True)
         if name == "revise":
@@ -304,7 +330,9 @@ def dispatch(a):
             load(a.search) if a.search else None,
         )
     if name == "review":
-        return transition(a.run, a.action, a.actor, a.reason, a.digest)
+        return transition(
+            a.run, a.action, a.actor, a.reason, a.digest, a.actor_type, a.provenance
+        )
     if name == "revise":
         return restart(a.run, load(a.values), a.actor)
     if name == "resume":

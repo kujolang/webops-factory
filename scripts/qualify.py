@@ -48,13 +48,14 @@ def decisions(parent, tmp):
     shutil.copytree(mission.run_path(parent), runs / parent)
     with patch.object(factory, "RUNS", runs), patch.object(factory, "RUNTIME", tmp):
 
-        def step(key, action, actor):
+        def step(key, action, actor, kind="human", provenance=None):
             return ops.transition(
                 key,
                 action,
                 actor,
                 "Synthetic transition test",
                 ops.summary(key)["packet"],
+                kind, provenance,
             )["id"]
 
         expect_failure(lambda: step(parent, "pass", "Owner"))
@@ -69,9 +70,21 @@ def decisions(parent, tmp):
         expect_failure(lambda: step(parent, "pass", "QA"))
         rejected = step(first, "rejected", "Owner")
         revised = ops.restart(rejected, read("examples/owner.json"), "Owner")["id"]
-        second = step(revised, "pass", "QA")
-        accepted = step(second, "accepted", "Owner")
-        assert ops.summary(accepted)["status"] == "accepted"
+        source = "Simulated independent review in the test store"
+        expect_failure(lambda: step(revised, "pass", "owner", "agent", source))
+        expect_failure(lambda: step(revised, "pass", "QA", "agent"))
+        second = step(revised, "pass", "QA", "agent", source)
+        review = ops.summary(second)["review"]
+        assert review["reviewerType"] == "agent" and review["provenance"] == source
+        expect_failure(lambda: step(second, "accepted", "Other", "agent", source))
+        expect_failure(lambda: step(second, "accepted", "Owner"))
+        expect_failure(lambda: step(second, "accepted", "qa", "human", source))
+        accepted = step(second, "accepted", "Owner", "human", "Simulated chat receipt")
+        final = ops.summary(accepted)
+        assert final["status"] == "accepted"
+        assert final["decision"]["actorType"] == "human"
+        assert final["decision"]["reviewedPacket"] == ops.summary(second)["packet"]
+        assert final["review"] == review
         expect_failure(lambda: step(second, "rejected", "Owner"))
         folder = runs / accepted
         # Exercise internally inconsistent outcomes even when the file hashes match.
@@ -90,7 +103,7 @@ def decisions(parent, tmp):
         write(folder / "candidate/fr/index.html", "changed")
         expect_failure(lambda: verify_packet(folder))
         results["decisionSimulation"] = (
-            "rejection, revision, acceptance and stale refusal in temporary store"
+            "rejection, revision, agent review, human acceptance, self-review and stale refusal in temporary store"
         )
 
 
