@@ -21,3 +21,7 @@ Packet inventory binds the candidate, exact source, plans, evidence, requests, r
 Each v2 observation shares one loopback preview. After SiteProbe verifies the crawl, the controller runs the sorted Lens checks and one Playwright journey scan in pairs. Only two browser commands per observation can be in flight. Each writes separate receipts. The controller checks for cancellation before each dispatch and joins both commands before advancing or closing the preview. Extra repair destinations receive a separate check on the original site. ContentGraph follows browser checks. Provider calls and legacy evidence collection remain sequential.
 
 The history reader opens the runs directory once per request and reads up to 200 current state files relative to directory descriptors. It keeps no history cache across polls. The 64 KiB state limit, newest-first ordering and exclusion of links remain in force.
+
+Set WEBOPS_BROWSER_WORKERS=1 to dispatch those local checks sequentially. The default remains 2. Both paths check for cancellation before dispatch. The controller streams verified SiteProbe JSONL one record at a time and retains successful route names for coverage. It computes the interior page set once for graph recommendations.
+
+Static observations keep the current page's audit tags, including arbitrary elements with fragment IDs, and the findings and cross-page evidence needed for the report. Source offsets follow the parser's increasing line numbers using a single newline iterator. The full tag mode remains available for repair boundaries.

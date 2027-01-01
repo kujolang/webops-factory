@@ -118,3 +118,38 @@ On macOS x86_64 with Python 3.10, run each command from the installed repository
 npm run verify passed 58 tests, the original package and 24 Markdown link checks. New tests exercise overlapping work, ordered results, failure and cancellation boundaries, updated history, links and size limits. python3 -m compileall -q src and ruff check --select F src/mission.py src/factory.py tests/test_lifecycle.py scripts/benchmark-routes.py passed.
 
 python3 scripts/qualify.py, python3 scripts/verify-evidence.py, npm run verify:floor and node tests/floor-history.mjs passed on the eight refreshed offline cases and retained floor evidence. python3 scripts/live_receipt.py PACKET_DIRECTORY matched the original W11 receipt offline. No new provider calls or owner decisions.
+
+## Peak memory follow-up · 2026-12-31 Detroit
+
+Fix mode on webops-factory main from 819ca91284776a1385a4b2d8038a30826ba7a645 through 64ce17205f867755e145f2843fa21a8cd5252259. The starting npm run verify passed 58 tests. Scope was local peak memory and remaining performance costs.
+
+| ID | Priority | Area | Evidence | Action | Status |
+|---|---|---|---|---|---|
+| M1 | P1 | Static parser | The previous page's parser survived into the next parse. Layout elements, closing tags and all line offsets accumulated. | Limit parser lifetime to one page, keep audit elements and fragment targets, and advance a newline iterator for exact offsets. | Fixed, high confidence on dense input |
+| M2 | P1 | Crawl receipts | Observation retained the JSONL text, split lines and decoded page metadata. Graph filtering rebuilt the page set for each candidate. | Stream successful routes, reuse the page set and normalize each candidate once. | Fixed, high confidence on large receipts |
+| M3 | P1 | Browser peak | Two overlapping checks approached 1 GiB summed RSS on Studio. | Add a single-worker option with identical checks and no concurrency when selected. | Mitigated, measured on local Chromium |
+
+### Scope and limits · phases 0–16
+
+0–2 covered source and fixture limits, baseline, static and browser entry points. 3–6 measured separate controller and process-tree peaks. The report still scales with retained findings, IDs and pending fragment checks. Peak parse memory depends on the largest page and relevant tag count. The JSONL reader holds individual records, including long lines. Provider inputs, role registration, result sizes and retry policy remain unchanged. No token saving claimed.
+
+7–10 reviewed error propagation, source position fidelity, cancellation and ordering. The low-memory path executes the same jobs in order and stops on the first failure. The existing paired default is retained for throughput. One worker limits concurrency per observation, not across all operator processes. The setting grants no additional effects. 11–16 covered dependencies, regression coverage, CI, docs, operator instructions and reuse. The browser measurement alone uses optional psutil 7.0.0. No runtime install, external repository, repair operation, schema, prompt or provider change. Regression tests check retained tags, exact offsets, malformed records, worker limits and early exit without machine-specific timing gates.
+
+### Matched measurements · phases 17–18
+
+Run python3 scripts/benchmark-memory.py CHECKOUT MODE from the installed root with the baseline and current source directories. Measurements used macOS x86_64 and Python 3.10. Controller modes take the median of three fresh-process peak RSS values after one discarded sample. Times exclude fixture construction. Memory is the worker's lifetime high-water mark through report creation. Inspect digests before comparing runs.
+
+| Mode and workload | Earlier peak MiB | Current peak MiB | Median elapsed before → after |
+|---|---:|---:|---:|
+| static · three pages, 48,000 layout pairs | 78.805 | 14.199 | 2.543 → 1.824 s |
+| crawl · 30 synthetic records with 300 KB text each, external tools stubbed | 50.590 | 18.418 | 82 → 39 ms |
+| browser · real Studio observation, paired default | 995.2 | 996.0 | 7.984 → 7.672 s |
+| browser · WEBOPS_BROWSER_WORKERS=1 on current code | — | 520.1 | 12.567 s |
+
+Static warm peaks ranged from 78.457–79.055 to 14.160–14.242 MiB. Report digest 861bf8378f49ee01fe07c2e3c5031d686b576a937e16a7f2f547f2b9976cf2eb matched. Crawl peaks ranged from 50.555–50.832 to 17.785–18.613 MiB. Digest 7af57b6ce7bafff8787d9bb13db9327b56e6158348e465cecd9429cc1f6464a4 matched. The existing python3 scripts/benchmark-observations.py CHECKOUT link-heavy workload retained its digest with warm medians of 105.55 and 102.26 ms. Small timing differences can reflect system load.
+
+Browser mode samples the benchmark and descendants with a 50 ms sleep between samples. Each peak is the maximum sum over four observations. The sum can double-count shared pages and miss short peaks. It is not a physical memory requirement. Paired peak was effectively unchanged. One worker reduced sampled peak by 47.8% against the current default and took 63.8% longer. All normalized results matched 7a62f8679b9f9eab3049a9948076597f063cb2ed298ffe60071dfd9b0350e643 including desktop and mobile screenshot hashes. These numbers exclude live provider execution.
+
+npm run verify passed 63 tests, the legacy package and 24 Markdown link checks. WEBOPS_BROWSER_WORKERS=1 python3 -m unittest discover -s tests -p 'test_*.py' passed 63 tests. python3 -m compileall -q src and ruff check --select F src/siteops.py src/mission.py tests/test_memory.py tests/test_lifecycle.py scripts/benchmark-memory.py passed.
+
+WEBOPS_BROWSER_WORKERS=1 python3 scripts/qualify.py passed all eight local outcomes plus recovery and simulated decisions. python3 scripts/verify-evidence.py, npm run verify:floor and node tests/floor-history.mjs passed. python3 scripts/live_receipt.py PACKET_DIRECTORY matched the original W11 evidence offline. No new provider calls, owner decisions or publication.

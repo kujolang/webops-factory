@@ -75,3 +75,13 @@ A running v2 mission can report provisional counts through status and MCP. A nul
 If the floor loses its history or cannot read it, it clears the previous evidence. A later successful poll restores the selected run if available. Zero supported findings still requires checking coverage and advisories.
 
 Export into a new directory outside the source and runs. The destination appears after staging finishes. Full exports must verify against the requested receipt. Redacted summaries have their own digest and omit evidence. After a failed copy, retry with the same destination if it remains absent.
+
+## Run with less browser memory
+
+On a memory-constrained machine, run one local browser check at a time for a v2 mission.
+
+```sh
+WEBOPS_BROWSER_WORKERS=1 python3 src/factory.py inspect examples/docs.json
+```
+
+The default is 2. Only 1 and 2 are accepted. One worker keeps the same Lens routes, viewports and journey checks. It trades longer inspections for fewer simultaneous browser processes. The setting applies to the invocation above, leaves provider execution unchanged and does not cap Chromium memory. See the [measured tradeoff](audits/repository-hardening.md).
