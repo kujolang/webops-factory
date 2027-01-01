@@ -2,6 +2,7 @@
 from html.parser import HTMLParser
 from html import escape
 from pathlib import Path
+from itertools import islice
 from urllib.parse import urlsplit, unquote
 import hashlib, json, os, re, stat, tempfile
 
@@ -45,16 +46,41 @@ def confined(root,relative):
     return p
 
 class Tags(HTMLParser):
-    def __init__(self,text):
-        super().__init__(convert_charrefs=True);self.tags=[];self.ends=[]
-        # HTMLParser advances getpos() on LF only. Unicode separators are text.
-        self.offsets=[0]+[match.end() for match in re.finditer('\n',text)]
+    # Only audit callers opt into filtering. Preserve arbitrary fragment targets.
+    audit_tags = frozenset(("html", "title", "meta", "link", "a", "img",
+                            "h1", "h2", "h3", "h4", "h5", "h6"))
+
+    def __init__(self, text, *, audit_only=False):
+        super().__init__(convert_charrefs=True)
+        self.tags = []
+        self.ends = []
+        self.audit_only = audit_only
+        # Parser positions advance in source order. Keep just the current LF
+        # boundary, preserving CRLF and Unicode separators in source offsets.
+        self.line = 1
+        self.start = 0
+        self.breaks = re.finditer("\n", text)
         self.feed(text)
-    def handle_starttag(self,tag,attrs):
-        line,col=self.getpos();self.tags.append({'tag':tag,'attrs':dict(attrs),'start':self.offsets[line-1]+col,'raw':self.get_starttag_text()})
-    handle_startendtag=handle_starttag
-    def handle_endtag(self,tag):
-        line,col=self.getpos();self.ends.append({'tag':tag,'start':self.offsets[line-1]+col})
+        del self.breaks
+
+    def position(self):
+        line, col = self.getpos()
+        if line > self.line:
+            self.start = next(islice(self.breaks, line - self.line - 1, None)).end()
+            self.line = line
+        return self.start + col
+
+    def handle_starttag(self, tag, attrs):
+        if self.audit_only and tag not in self.audit_tags and not any(k == "id" for k, _ in attrs):
+            return
+        self.tags.append(dict(tag=tag, attrs=dict(attrs), start=self.position(), raw=self.get_starttag_text()))
+
+    handle_startendtag = handle_starttag
+
+    def handle_endtag(self, tag):
+        if not self.audit_only or tag == "title":
+            self.ends.append(dict(tag=tag, start=self.position()))
+
 
 class StaticMarkup(HTMLParser):
     def handle_starttag(self, tag, attrs):
@@ -151,7 +177,7 @@ def head_end(text):
 def audit(root, *, on_page=None):
     root=Path(root);findings=[]
     resolved_root=root.resolve() if on_page else None
-    for p in sorted(root.rglob('*.html')):
+    def inspect_page(p):
         raw=p.read_bytes()
         # Preserve source offsets including CRLF.
         text=raw.decode('utf-8')
@@ -171,7 +197,7 @@ def audit(root, *, on_page=None):
             fid=hashlib.sha256(key.encode()).hexdigest()[:12]
             findings.append({'id':fid,'file':file,'kind':kind,'tag':tag,'sourceSha256':source_hash,'severity':'error' if kind=='broken_link' else 'warning','label':{'title':'Page needs a title','description':'Page needs a search description','image_alt':'Image needs a text alternative','broken_link':'Internal link leads to a missing page'}[kind]})
 
-        parsed=Tags(text);tags=parsed.tags
+        parsed=Tags(text, audit_only=True);tags=parsed.tags
         title=title_span(text,parsed)
         if title is None or not text[title[0]:title[1]].strip():add('title')
         metas=[t for t in tags if t['tag']=='meta' and str(t['attrs'].get('name','')).lower()=='description']
@@ -192,6 +218,9 @@ def audit(root, *, on_page=None):
                 if broken_links[u.path]:add('broken_link',t)
         if on_page:
             on_page(file,text,tags,title,destinations)
+
+    for p in sorted(root.rglob('*.html')):
+        inspect_page(p)
     return findings
 
 def plain(value,maxlen):
