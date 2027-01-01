@@ -46,7 +46,27 @@ python3 src/factory.py export ACCEPTED_ID /new/private/folder
 python3 src/factory.py verify-bundle /new/private/folder
 ```
 
-These commands illustrate distinct people making actual decisions. Actor names are attestations, without login verification or signatures. Do not run them on someone's behalf. Use rejected to decline an independently reviewed candidate. Always take the next ID and SHA from the last receipt. Decisions keep the parent immutable, require the original source to match and never publish. Revisions stop after three cycles. A rejected or incomplete bundle is diagnostic evidence. Only an accepted packet represents an owner decision. Export --redact writes a separate counts-only summary without approval or source material. Run verify-bundle from an installed checkout on an offline machine. The original development directory and login are unnecessary.
+These examples use two people. Actor names are local attestations without login verification or signatures. Record only decisions actually made. Use rejected to decline an independently reviewed candidate. Always take the next ID and SHA from the last receipt. Decisions keep the parent immutable, require the original source to match and never publish. Revisions stop after three cycles. A rejected or incomplete bundle is diagnostic evidence. Only an accepted packet represents an owner decision. Export --redact writes a separate counts-only summary without approval or source material. Run verify-bundle from an installed checkout on an offline machine. The original development directory and login are unnecessary.
+
+### Solo owner with an independent agent
+
+One human can author a repair and decide whether to accept it after a separate agent has reviewed the exact candidate. Assign an agent that did not write the proposal or perform the repair. Give it the verified packet ID, digest, original, candidate, diff, before and after screenshots, and the remaining findings. Keep the review local when the assets require it. Stop if the reviewer cannot assess required evidence. Use revise for a specific defect. Preserve its actual reason and identity.
+
+The operator can record the agent’s explicit verdict. Replace every placeholder with the reviewer’s own evidence. Only use pass if the reviewer passed the exact patch.
+
+```sh
+python3 src/factory.py review ID pass --actor AGENT_ID --actor-type agent --provenance 'Independent review session reference and scope' --reason 'Reviewer observations on this exact candidate' --digest PACKET_SHA
+python3 src/factory.py status REVIEWED_ID
+```
+
+A pass leaves the candidate at approval_required. Only a human owner can accept or reject it. The owner may be the original author and must differ from the reviewer. Record a relayed chat decision only with explicit owner authorization covering the exact reviewed candidate and scope. Verify that the reviewed candidate and repair match the authorization. If either changed, obtain a new decision. Never infer acceptance from delegation. Use a short factual provenance reference without private chat content.
+
+```sh
+python3 src/factory.py review REVIEWED_ID accepted --actor OWNER_ID --actor-type human --provenance 'Owner decision reference and exact scope' --reason 'Owner reason for local acceptance' --digest REVIEWED_SHA
+python3 src/factory.py status ACCEPTED_ID
+```
+
+Both steps require provenance in the agent workflow. Status shows the actor type, timestamp, reviewed packet digest and provenance in review and decision. The packet retains the evidence binding. Historical packets remain readable. If the controller changed, create a new proposal before requesting review. The CLI does not call a model or grant deployment authority.
 
 ## Recover and automate
 

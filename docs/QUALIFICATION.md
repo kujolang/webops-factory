@@ -6,6 +6,10 @@ All 18 criteria passed within the scopes in the [acceptance index](acceptance.js
 
 The [hardening record](audits/repository-hardening.md) covers the changes after d69eda6. Offline examples and the decision simulation were rerun. The original W11 provider evidence remains historical. Its private packet and role checksums were reverified offline. The provider adapter, request routing, four repair operations and installed dependencies are unchanged. The second follow-up also checked provisional status, interrupted exports, inconsistent outcomes and empty floor history. The performance pass measured three-page browser work and history reads with matching output digests. The memory pass requalified offline scenarios locally with WEBOPS_BROWSER_WORKERS=1. The report and comparison passes repeated the offline scenarios with the default pair of workers. All follow-ups reused the verified live receipt offline.
 
+## Solo-owner review check
+
+The update at 3f9ddf3 was verified locally with 74 tests and eight new offline receipts. The temporary store exercised a human rejection, revision by the owner, attributed agent review and a distinct human acceptance. It rejected author self-review, agent acceptance, missing provenance, reviewer self-acceptance and stale digests. The retained authored example still awaits review. The historical W11 receipt was reverified against its original private packet offline. No provider ran for this update.
+
 ## Reproduce
 
 Run these commands from a clean checkout after installing the prerequisites. The readiness check returns 0 only when all 18 criteria pass. CI verifies the retained live receipt offline. It never invokes a provider. The separate index check validates provenance without asserting release readiness.
