@@ -1,6 +1,6 @@
 """Command handlers shared by the local operator and read-only projections."""
 
-import sys, json, shutil
+import sys, json, shutil, tempfile
 from pathlib import Path
 from siteops import read, write, sha, plain
 import factory as core
@@ -56,7 +56,6 @@ def transition(key, action, actor, reason, expected):
             or plan_snapshot.get("runtime") != sha(core.ROOT / "package-lock.json")
         ):
             raise ValueError("Stale policy or toolchain")
-        import tempfile
         from siteops import intake
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,23 +87,28 @@ def transition(key, action, actor, reason, expected):
             if state["status"] != "approval_required":
                 raise ValueError("Expected independent pass")
             status = action
-        child = run_path(identify())
-        shutil.copytree(root, child)
-        state.update(status=status, parent=key, id=child.name, parentDigest=expected)
-        write(child / "state.json", state)
-        write(child / "review.json", review)
-        if action in ("accepted", "rejected"):
-            write(
-                child / "decision.json",
-                dict(
-                    binding=review["binding"],
-                    decision=action,
-                    actor=plain(actor, 120),
-                    reason=plain(reason, 600),
-                ),
+        destination = run_path(identify())
+        with tempfile.TemporaryDirectory(dir=core.RUNS) as tmp:
+            child = Path(tmp) / destination.name
+            shutil.copytree(root, child)
+            state.update(
+                status=status, parent=key, id=child.name, parentDigest=expected
             )
-        seal(child)
-        result = verify_packet(child)
+            write(child / "state.json", state)
+            write(child / "review.json", review)
+            if action in ("accepted", "rejected"):
+                write(
+                    child / "decision.json",
+                    dict(
+                        binding=review["binding"],
+                        decision=action,
+                        actor=plain(actor, 120),
+                        reason=plain(reason, 600),
+                    ),
+                )
+            seal(child)
+            result = verify_packet(child)
+            child.rename(destination)
         write(root.parent.parent / "locks" / (key + ".next"), child.name)
         return result
 
@@ -142,6 +146,7 @@ def restart(key, values=None, actor=None):
         if (
             state["status"] not in ("rejected", "revise", "blocked", "pending_review")
             or state["revision"] >= 3
+            or state["mode"] == "fixture"
             or p["excluded"]
         ):
             raise ValueError("Revision unavailable")
@@ -232,7 +237,6 @@ def dispatch(a):
         p = plan(a.mission, a.source, mode)
         if name == "plan":
             if a.preview_live:
-                import tempfile
                 from siteops import intake, audit
 
                 p = plan(a.mission, a.source, "live")

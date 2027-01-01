@@ -1,7 +1,7 @@
 """Local, isolated WebOps inspections and candidate revisions."""
 
 import difflib, shutil, time, tempfile, re, uuid, fcntl, json
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone, date
 from pathlib import Path
 from urllib.parse import quote
@@ -323,27 +323,56 @@ def diff(run, manifest, edits, findings):
                         if line.endswith("\n")
                         else line + "\n\\ No newline at end of file\n"
                     )
-    write(run / "patches/repairs.diff", "".join(patch))
+    patch_text = "".join(patch)
+    write(run / "patches/repairs.diff", patch_text)
     write(run / "patches/edits.json", edits)
-    return "".join(patch)
+    return patch_text
 
 
 class Cancelled(Exception):
     pass
 
 
+def capture_source(p, site):
+    source = Path(p["source"])
+    manifest = intake(source, site, inventory_only=p["mode"] == "inspect")
+    for f in p["excluded"]:
+        item = confined(site, f)
+        if not item.is_file() or item.relative_to(site).as_posix() != f:
+            raise ValueError("Invalid exclusion")
+        item.unlink()
+    manifest = [f for f in manifest if f["path"] not in p["excluded"]]
+    return manifest
+
+
 def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
-    with lock(p["siteId"]):
+    with lock(p["siteId"]), ExitStack() as resources:
+        staged = None
         if parent:
             parent_root = run_path(parent)
             previous = verify_packet(parent_root)
             marker = core.RUNTIME / "locks" / (parent + ".next")
             if marker.exists():
                 raise ValueError("Parent already superseded")
-            if values and values.get("snapshot") != digest(
-                read(parent_root / "intake.json")
+            # Never give a retry a different input under the same lineage.
+            if (parent_root / "intake.json").exists():
+                expected = read(parent_root / "intake.json")
+                if values is not None and values.get("snapshot") != digest(expected):
+                    raise ValueError("Stale revision")
+                tmp = resources.enter_context(
+                    tempfile.TemporaryDirectory(dir=core.RUNS)
+                )
+                staged = Path(tmp) / "snapshot"
+                manifest = capture_source(p, staged)
+                if manifest != expected:
+                    raise ValueError(
+                        "Source changed since parent intake. Start a new mission"
+                    )
+            elif (
+                values is not None
+                and revision > read(parent_root / "state.json")["revision"]
             ):
-                raise ValueError("Stale revision")
+                raise ValueError("Revision requires a completed intake")
 
         run = run_path(identify())
         run.mkdir(mode=0o700, parents=True)
@@ -413,13 +442,10 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                 write(run / "search.json", search)
             if values:
                 write(run / "values.json", values)
-            manifest = intake(source, site, inventory_only=p["mode"] == "inspect")
-            for f in p["excluded"]:
-                item = confined(site, f)
-                if not item.is_file() or item.relative_to(site).as_posix() != f:
-                    raise ValueError("Invalid exclusion")
-                item.unlink()
-            manifest = [f for f in manifest if f["path"] not in p["excluded"]]
+            if staged is None:
+                manifest = capture_source(p, site)
+            else:
+                staged.rename(site)
             write(run / "intake.json", manifest)
             stage(1, "Inspect")
             r = report(site, p, search)

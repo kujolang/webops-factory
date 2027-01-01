@@ -139,3 +139,43 @@ class CoverageTests(unittest.TestCase):
                 ids.extend(x["id"] for x in page["items"])
                 offset = page["nextOffset"]
             self.assertEqual(ids, list(range(25)))
+
+
+class RecoveryTests(unittest.TestCase):
+    def test_changed_site_never_becomes_retry_baseline(self):
+        import mission, operator_cli, packet
+
+        with tempfile.TemporaryDirectory() as d:
+            site = Path(d) / "site"
+            site.mkdir()
+            page = site / "index.html"
+            page.write_text('<html lang="en">Original</html>')
+            runtime = Path(d) / "runtime"
+            plan = mission.plan("Check this export", site)
+            key = mission.identify()
+            with (
+                patch.object(mission.core, "RUNTIME", runtime),
+                patch.object(mission.core, "RUNS", runtime / "runs"),
+            ):
+                root = mission.run_path(key)
+                manifest = mission.capture_source(plan, root / "before")
+                siteops.write(root / "intake.json", manifest)
+                siteops.write(root / "plan.json", plan)
+                siteops.write(
+                    root / "state.json",
+                    dict(
+                        id=key,
+                        mode="inspect",
+                        siteId=plan["siteId"],
+                        status="cancelled",
+                        attempt=1,
+                        revision=0,
+                    ),
+                )
+                checksum = packet.seal(root)
+                page.write_text("Different content")
+                with self.assertRaisesRegex(ValueError, "Source changed"):
+                    operator_cli.restart(key)
+                self.assertEqual(list(root.parent.iterdir()), [root])
+                self.assertEqual(packet.verify_packet(root)["sha256"], checksum)
+                self.assertFalse((runtime / "locks" / (key + ".next")).exists())

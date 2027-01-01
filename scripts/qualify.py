@@ -59,6 +59,12 @@ def decisions(parent, tmp):
 
         expect_failure(lambda: step(parent, "pass", "Owner"))
         expect_failure(lambda: ops.transition(parent, "pass", "QA", "Test", "old"))
+        # A failed decision write must never surface a child as an active run.
+        with patch.object(
+            ops, "seal", side_effect=OSError("Test interrupted decision")
+        ):
+            expect_failure(lambda: step(parent, "pass", "QA"))
+        assert list(runs.iterdir()) == [runs / parent]
         first = step(parent, "pass", "QA")
         expect_failure(lambda: step(parent, "pass", "QA"))
         rejected = step(first, "rejected", "Owner")
@@ -113,6 +119,7 @@ def main():
     assert len(reader.call("evidence", dict(run=owner))["items"]) == 3
     fixture = run("studio", "propose", "examples/studio.json", "--fixture")
     assert ops.summary(fixture)["counts"]["repaired"] == 5
+    expect_failure(lambda: ops.restart(fixture, read("examples/owner.json"), "Owner"))
     expect_failure(
         lambda: ops.transition(
             fixture, "pass", "QA", "Test", ops.summary(fixture)["packet"]
