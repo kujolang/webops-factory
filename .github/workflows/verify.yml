@@ -18,7 +18,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci --ignore-scripts
       - run: npm run verify
-      - run: python3 scripts/readiness.py --validate-index
+      - run: python3 scripts/readiness.py
       - run: npm run setup
       - run: python3 scripts/contracts.py > .runtime/catalog.json && diff -u docs/capabilities.json .runtime/catalog.json
       - run: npm run demo

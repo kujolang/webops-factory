@@ -19,7 +19,9 @@ The visual floor shows the handoffs, repair values, reasons, browser screenshots
 
 ![The WebOps Factory floor](docs/factory-floor.png)
 
-## Offline upgrade preview
+## Qualified upgrade
+
+All 18 scoped checks passed, including an authorized Studio run. Run `python3 scripts/readiness.py` to check the retained evidence.
 
 After installation and setup, run `python3 src/factory.py inspect examples/docs.json` without signing in. For a candidate, use `python3 src/factory.py propose examples/docs.json --values examples/owner.json --author Owner`. The candidate waits for independent review. Neither command writes to the source.
 

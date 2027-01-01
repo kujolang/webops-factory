@@ -126,5 +126,51 @@
       "roles": [],
       "lastStage": "Propose"
     }
-  ]
+  ],
+  "authorizedLive": {
+    "id": "20270101T013119Z-c0919583",
+    "status": "approval_required",
+    "sha256": "995a123bd5bea80a8db0ed82c9ad08b67d063d8a20d73df05cbe16d2b2365cd9",
+    "files": 136,
+    "mode": "live",
+    "counts": {
+      "before": 5,
+      "pages": 3,
+      "after": 0,
+      "repaired": 5
+    },
+    "providerLimit": 4,
+    "providerCalls": 4,
+    "productionMutation": false,
+    "seconds": 51.044,
+    "roles": [
+      "metadata-auditor",
+      "link-health-auditor",
+      "accessibility-auditor",
+      "site-qa-operator"
+    ],
+    "metadata-auditor": "7bf7e054c86c1cb8f522ea5bba336961eefe6915559a3de6053778aa13a8a50d",
+    "link-health-auditor": "ac3d89d17716e76cca44381e70720ce5d546c330fadd711354161a70d0e32481",
+    "accessibility-auditor": "02e74f9e5b7cb5faacc1562355bd4b748f30e9d53cb064bea91298dfc43bece5",
+    "site-qa-operator": "714a8cc2fa85b9b76fad7f6fdec89926ae4b3e692869101a3805f98a8e548398",
+    "provider": "codex",
+    "binding": "ec91d562be49c056a587d4bf6cc1c5b346c9bdc568da0ae8fa8aee818c7cedc6",
+    "review": "pass",
+    "patch": "46e0a789c81ab964e2f159dd0311e93a4c2ca324ade055609f537efe542ed443",
+    "usage": {
+      "input_tokens": 57495,
+      "output_tokens": 688
+    },
+    "costUSD": null,
+    "floor": {
+      "ok": true,
+      "sourceRun": "20270101T013119Z-c0919583",
+      "stations": 6,
+      "repairs": 5,
+      "desktopImagesLoaded": true,
+      "mobileOverflow": false,
+      "artifactTraversalBlocked": true,
+      "pageErrors": []
+    }
+  }
 }
