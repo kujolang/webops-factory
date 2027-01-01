@@ -17,3 +17,14 @@ jobs:
           python-version: '3.12'
       - run: npm ci --ignore-scripts
       - run: npm run verify
+      - run: npm run setup
+      - run: python3 scripts/contracts.py > .runtime/catalog.json && diff -u docs/capabilities.json .runtime/catalog.json
+      - run: npm run demo
+      - run: python3 scripts/qualify.py
+      - name: Exercise the local floor
+        run: |
+          python3 src/factory.py serve &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -f --retry 10 --retry-connrefused http://127.0.0.1:4383/api/runs -o /dev/null
+          npm run verify:floor
