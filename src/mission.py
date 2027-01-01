@@ -1,0 +1,480 @@
+"""Local, isolated WebOps inspections and candidate revisions."""
+
+import difflib, os, shutil, time, tempfile, re, signal, uuid, fcntl, json
+from contextlib import contextmanager
+from datetime import datetime, timezone, date
+from pathlib import Path
+from urllib.parse import quote
+import factory as core
+from observations import analyze, digest, route, prioritize
+from packet import seal, binding, inventory, verify_packet
+from siteops import confined, read, write, sha, intake, apply, plain, local_target
+
+
+def load(path):
+    p = Path(path)
+    if not p.is_file() or p.is_symlink() or p.stat().st_size > 1_000_000:
+        raise ValueError("Expected a small regular JSON file")
+    return read(p)
+
+
+def plan(path, source=None, mode="inspect"):
+    if source:
+        request = dict(
+            site=str(Path(source).absolute()), objective=path, title="Local website"
+        )
+        base = Path.cwd()
+    else:
+        request = load(path)
+        base = Path(path).absolute().parent
+    keys = {
+        "schema",
+        "site",
+        "siteId",
+        "objective",
+        "title",
+        "fixtureValues",
+        "journeys",
+        "locales",
+        "exceptions",
+        "providerLimit",
+        "excluded",
+        "property",
+    }
+    if set(request) - keys or request.get("schema", 1) != 1:
+        raise ValueError("Unknown profile or fields")
+    site = (base / request["site"]).absolute()
+    if (
+        site.is_symlink()
+        or not site.is_dir()
+        or site.resolve() in core.RUNTIME.resolve().parents
+        or site.resolve() == core.RUNTIME.resolve()
+    ):
+        raise ValueError("Use a separate real static export directory")
+    key = request.get("siteId", digest(str(site.resolve()))[:20])
+    if not re.fullmatch("[a-zA-Z0-9_-]{1,64}", key):
+        raise ValueError("Invalid site ID")
+    journeys = request.get("journeys", [])
+    excluded = request.get("excluded", [])
+    for names in (journeys, excluded, request.get("locales", [])):
+        if (
+            not isinstance(names, list)
+            or len(names) > 120
+            or any(not isinstance(n, str) or not n or len(n) > 240 for n in names)
+        ):
+            raise ValueError("Invalid profile list")
+    for name in journeys + excluded:
+        confined(site, name)
+    if excluded and mode != "inspect":
+        raise ValueError("Repairs require full scope")
+    for e in request.get("exceptions", []):
+        for k in ("reason", "owner", "identity"):
+            plain(e[k], 300)
+        date.fromisoformat(e["expires"])
+    limit = request.get("providerLimit", 4)
+    if type(limit) != int or not 0 <= limit <= 4:
+        raise ValueError("Call budget must be 0–4")
+    return dict(
+        schema=2,
+        request=request,
+        source=str(site),
+        siteId=key,
+        title=plain(request["title"], 160),
+        objective=plain(request["objective"], 4000),
+        permission="OBSERVE" if mode == "inspect" else "PROPOSE",
+        mode=mode,
+        journeys=journeys,
+        excluded=excluded,
+        providerLimit=limit if mode == "live" else 0,
+        pins=sha(core.ROOT / "sources.lock.json"),
+        productionMutation=False,
+    )
+
+
+def identify():
+    return (
+        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        + "-"
+        + uuid.uuid4().hex[:8]
+    )
+
+
+def run_path(rid):
+    if not core.RUN_ID.fullmatch(rid) or core.RUNS.is_symlink():
+        raise ValueError("Invalid run")
+    return confined(core.RUNS, rid)
+
+
+@contextmanager
+def lock(key):
+    folder = core.RUNTIME / "locks"
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / key).open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def report(site, p, search):
+    r = analyze(site)
+    r.update(
+        siteId=p["siteId"],
+        excluded=p["excluded"],
+        policy=digest(
+            [p["pins"], p["excluded"], p["journeys"], p["request"].get("locales")]
+        ),
+    )
+    r["exceptions"] = [
+        dict(e, active=date.fromisoformat(e["expires"]) >= date.today())
+        for e in p["request"].get("exceptions", [])
+    ]
+    if search and search["property"] != p["request"].get("property"):
+        raise ValueError("Wrong analytics property")
+    prioritize(r, search, p["siteId"])
+    return r
+
+
+def check_routes(run, site, label, targets):
+    out = run / "evidence" / label
+    results = {}
+    with core.Server(site) as origin:
+        for name in sorted(targets):
+            if name == "index.html":
+                folder = out / "lens"
+                code = read(out / "lens-command.json")["exitCode"]
+            else:
+                folder = out / "routes" / digest(name)[:16]
+                code = core.command(
+                    [
+                        core.DEPS / "lens/lens",
+                        "check",
+                        origin + "/" + quote(name),
+                        "--out",
+                        folder,
+                        "--check-links",
+                        "--accessibility",
+                        "--fail-on",
+                        "error",
+                        "--json",
+                    ],
+                    core.DEPS / "lens",
+                    folder.parent / (folder.name + ".json"),
+                    240,
+                ).returncode
+            if code not in (0, 1):
+                raise ValueError("Lens unavailable for " + name)
+            dom = read(folder / "dom-summary.json")
+            if {d["viewport"] for d in dom} != {"mobile", "desktop"}:
+                raise ValueError("Missing viewport")
+            results[name] = dict(
+                path=folder.relative_to(run).as_posix(),
+                exit=code,
+                overflow=[
+                    d["viewport"]
+                    for d in dom
+                    if d["overflow_elements"]
+                    or d["document_width"] > d["viewport_width"]
+                ],
+                screens={
+                    v: sha(folder / "screenshots" / (v + ".png"))
+                    for v in ("desktop", "mobile")
+                },
+            )
+    write(out / "routes.json", results)
+    return results
+
+
+def observe(run, site, label, r, targets):
+    core.evidence(run, site, label)
+    out = run / "evidence" / label
+    pages = [
+        json.loads(line)
+        for line in (out / "siteprobe/pages.jsonl").read_text().splitlines()
+    ]
+    crawl = {route(a["final_url"]) for a in pages if a["status"] == 200}
+    r["coverage"] = dict(
+        imported=r["pages"],
+        crawled=sorted(crawl),
+        notCrawled=sorted(set(r["pages"]) - crawl),
+        maxDepth=3,
+        maxPages=30,
+        rendered=check_routes(run, site, label, targets),
+    )
+    graph = out / "graph"
+    for cmd in (
+        ["build", "--siteprobe", out / "siteprobe", "--out", graph],
+        ["orphans", graph],
+    ):
+        result = core.command(
+            [core.DEPS / "contentgraph/contentgraph", *cmd],
+            core.DEPS / "contentgraph",
+            out / (cmd[0] + ".json"),
+        )
+        if result.returncode:
+            raise ValueError("ContentGraph " + cmd[0] + " failed")
+    r["graph"] = json.loads(result.stdout)
+    r["recommendations"] = [
+        dict(page=route(a["url"]), action="Review incoming links")
+        for a in r["graph"]["candidates"]
+        if route(a["url"]) != "index.html"
+    ]
+    write(run / ("report.json" if label == "before" else "after.json"), r)
+
+
+def edits_for(run, p, r, manifest, values, call):
+    if p["mode"] == "authored":
+        if values.get("snapshot") != digest(manifest):
+            raise ValueError("Stale authored repairs")
+        return values["edits"]
+    context = core.site_context(run / "before", manifest)
+    edits = []
+    for role in ("metadata-auditor", "link-health-auditor", "accessibility-auditor"):
+        tasks = [f for f in r["findings"] if f["owner"] == role]
+        if not tasks:
+            continue
+        files = {f["file"] for f in tasks}
+        data = dict(
+            objective=p["objective"],
+            findings=tasks,
+            pages={k: v for k, v in context["pages"].items() if k in files},
+            availableFiles=context["availableFiles"],
+            illustrations=context["illustrations"]
+            if role == "accessibility-auditor"
+            else {},
+        )
+        answer = call(
+            role,
+            role,
+            "Return one plain value and reason per assigned finding. Preserve language and facts. Use only existing local HTML destinations. For image purpose rely only on supplied evidence. Omit uncertain edits for owner input.",
+            data,
+            core.SCHEMA,
+        )
+        allowed = {f["id"] for f in tasks}
+        if set(answer) != {"edits"} or any(
+            e["findingId"] not in allowed for e in answer["edits"]
+        ):
+            raise ValueError("Out of scope")
+        edits.extend(answer["edits"])
+    return edits
+
+
+def diff(run, manifest, edits, findings):
+    before = run / "before"
+    after = run / "candidate"
+    shutil.copytree(before, after)
+    apply(after, findings, edits)
+    patch = []
+    with tempfile.TemporaryDirectory() as tmp:
+        replay = Path(tmp) / "copy"
+        shutil.copytree(before, replay)
+        apply(replay, findings, edits)
+        for entry in manifest:
+            name = entry["path"]
+            a = before / name
+            b = after / name
+            if sha(replay / name) != sha(b):
+                raise ValueError("Replay differs")
+            if sha(a) != sha(b):
+                lines = lambda p: p.read_bytes().decode().splitlines(True)
+                for line in difflib.unified_diff(
+                    lines(a), lines(b), "a/" + name, "b/" + name
+                ):
+                    patch.append(
+                        line
+                        if line.endswith("\n")
+                        else line + "\n\\ No newline at end of file\n"
+                    )
+    write(run / "patches/repairs.diff", "".join(patch))
+    write(run / "patches/edits.json", edits)
+    return "".join(patch)
+
+
+class Cancelled(Exception):
+    pass
+
+
+def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
+    with lock(p["siteId"]):
+        run = run_path(identify())
+        run.mkdir(mode=0o700, parents=True)
+        state = dict(
+            id=run.name,
+            siteId=p["siteId"],
+            title=p["title"],
+            status="running",
+            mode=p["mode"],
+            stage=0,
+            stages=[],
+            counts={},
+            providerCalls=0,
+            costUSD=None if p["mode"] == "live" else 0,
+            parent=parent,
+            revision=revision,
+            attempt=attempt,
+        )
+        start = time.monotonic()
+
+        def save():
+            write(run / "state.json", state)
+
+        def check():
+            if (core.RUNTIME / "locks" / (run.name + ".cancel")).exists():
+                raise Cancelled("Operator cancelled")
+            if time.monotonic() - start > 2700:
+                raise ValueError("Mission time budget exhausted")
+
+        def stage(n, name):
+            check()
+            state["stage"] = n
+            state["stages"].append(
+                dict(name=name, elapsed=round(time.monotonic() - start, 3))
+            )
+            save()
+
+        def call(key, role, task, data, schema):
+            check()
+            if p["mode"] == "live":
+                if state["providerCalls"] >= p["providerLimit"]:
+                    raise ValueError("Call budget exhausted")
+                state["providerCalls"] += 1
+                save()
+            return core.propose(
+                run, key, role, task, data, schema, p["mode"] == "fixture"
+            )
+
+        write(run / "plan.json", p)
+        save()
+        try:
+            stage(0, "Snapshot")
+            if shutil.disk_usage(run).free < 600_000_000:
+                raise ValueError("Insufficient local storage")
+            source = Path(p["source"])
+            site = run / "before"
+            write(run / "mission.json", p["request"])
+            if search:
+                write(run / "search.json", search)
+            if values:
+                write(run / "values.json", values)
+            manifest = intake(source, site)
+            for f in p["excluded"]:
+                item = confined(site, f)
+                if not item.is_file() or item.relative_to(site).as_posix() != f:
+                    raise ValueError("Invalid exclusion")
+                item.unlink()
+            manifest = [f for f in manifest if f["path"] not in p["excluded"]]
+            write(run / "intake.json", manifest)
+            stage(1, "Inspect")
+            r = report(site, p, search)
+            r["snapshot"] = digest(manifest)
+            findings = r["findings"]
+            state["counts"] = dict(
+                before=len(findings), pages=len(r["pages"]), after=None
+            )
+            write(run / "before-findings.json", findings)
+            write(run / "report.json", r)
+            targets = set(p["journeys"]) | {"index.html"}
+            if p["mode"] != "inspect":
+                targets.update(f["file"] for f in findings)
+            if targets - set(r["pages"]):
+                raise ValueError("Missing required HTML route")
+            observe(run, site, "before", r, targets)
+            if p["mode"] == "inspect":
+                state["status"] = "observed"
+                state["stage"] = 2
+            else:
+                stage(2, "Propose")
+                edits = edits_for(run, p, r, manifest, values, call)
+                stage(3, "Repair")
+                patch = diff(run, manifest, edits, findings)
+                candidate = run / "candidate"
+                for e in edits:
+                    f = next(t for t in findings if t["id"] == e["findingId"])
+                    if f["kind"] == "broken_link":
+                        dest = (
+                            local_target(candidate, f["file"], e["value"])
+                            .relative_to(candidate)
+                            .as_posix()
+                        )
+                        if dest not in r["pages"]:
+                            raise ValueError("Expected HTML destination")
+                        targets.add(dest)
+                if set(r["coverage"]["rendered"]) != targets:
+                    r["coverage"]["rendered"].update(
+                        check_routes(
+                            run,
+                            site,
+                            "before",
+                            targets - set(r["coverage"]["rendered"]),
+                        )
+                    )
+                    write(
+                        run / "evidence/before/routes.json", r["coverage"]["rendered"]
+                    )
+                    write(run / "report.json", r)
+                stage(4, "Verify")
+                after = report(candidate, p, search)
+                write(run / "after-findings.json", after["findings"])
+                state["counts"].update(
+                    after=len(after["findings"]),
+                    repaired=len(findings) - len(after["findings"]),
+                )
+                observe(run, candidate, "after", after, targets)
+                if after["findings"] or any(
+                    v["exit"] or v["overflow"]
+                    for v in after["coverage"]["rendered"].values()
+                ):
+                    raise ValueError("Unresolved repairs or browser errors")
+                if any(
+                    a["kind"] == "fragment" and a not in r["advisories"]
+                    for a in after["advisories"]
+                ):
+                    raise ValueError("New missing fragment")
+                verdict = dict(
+                    verdict="incomplete", findings=["Independent review required"]
+                )
+                if p["mode"] == "live":
+                    verdict = call(
+                        "independent-review",
+                        "site-qa-operator",
+                        "Independently review the exact diff and edited facts, image meaning, link intent and language. Request specific corrections by finding ID. Pass only with no findings.",
+                        dict(
+                            objective=p["objective"],
+                            edits=edits,
+                            diff=patch,
+                            **core.site_context(site, manifest),
+                        ),
+                        core.REVIEW,
+                    )
+                    if (
+                        verdict["verdict"] not in ("pass", "revise")
+                        or not isinstance(verdict["findings"], list)
+                        or (verdict["verdict"] == "pass") != (not verdict["findings"])
+                    ):
+                        raise ValueError("Contradictory review")
+                write(
+                    run / "review.json",
+                    dict(**verdict, binding=binding(inventory(run))),
+                )
+                stage(5, "Package")
+                state["status"] = {
+                    "incomplete": "pending_review",
+                    "pass": "approval_required",
+                    "revise": "revise",
+                }[verdict["verdict"]]
+                state["stage"] = 6
+            check()
+            for f in manifest:
+                if sha(confined(source, f["path"])) != f["sha256"]:
+                    raise ValueError("Original changed")
+        except (Exception, KeyboardInterrupt) as exc:
+            state.update(
+                status="cancelled"
+                if isinstance(exc, (KeyboardInterrupt, Cancelled))
+                else "blocked",
+                error=str(exc)[:500] or "Interrupted",
+            )
+        state["durationSeconds"] = round(time.monotonic() - start, 3)
+        save()
+        seal(run)
+        return dict(
+            **verify_packet(run), counts=state["counts"], error=state.get("error")
+        )

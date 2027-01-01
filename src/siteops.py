@@ -152,8 +152,8 @@ def audit(root):
     root=Path(root);findings=[]
     for p in sorted(root.rglob('*.html')):
         raw=p.read_bytes()
-        # Match text-mode newline handling for repair offsets while hashing exact bytes.
-        text=raw.decode('utf-8').replace('\r\n','\n').replace('\r','\n')
+        # Preserve source offsets including CRLF.
+        text=raw.decode('utf-8')
         file=p.relative_to(root).as_posix()
         source_hash=None
         ordinals={}
@@ -180,15 +180,32 @@ def audit(root):
                 href=t['attrs']['href']
                 # This page is audited from a static snapshot. Preserve a finding
                 # for every link occurrence even when its destination is shared.
-                if href not in broken_links:
+                u=urlsplit(href)
+                if u.netloc or u.scheme or not u.path:continue
+                if u.path not in broken_links:
                     target=local_target(root,file,href)
-                    broken_links[href]=target is not None and not target.is_file()
-                if broken_links[href]:add('broken_link',t)
+                    broken_links[u.path]=target is not None and not target.is_file()
+                if broken_links[u.path]:add('broken_link',t)
     return findings
 
 def plain(value,maxlen):
     if not isinstance(value,str) or not value.strip() or len(value)>maxlen or any(ord(c)<32 for c in value) or '<' in value or '>' in value:raise ValueError('Invalid repair value')
     return value.strip()
+
+def replace_attribute(raw,name,value):
+    # Tokenize quoted attributes so text inside another value is never rewritten.
+    token=re.compile(r"""\s+([^\s=/>]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>"'=`]+))?""")
+    pos=re.match(r'<[^\s/>]+',raw).end()
+    matches=[]
+    while m:=token.match(raw,pos):
+        pos=m.end()
+        if m[1].lower()==name:matches.append(m)
+    if not re.fullmatch(r'\s*/?>',raw[pos:]) or len(matches)>1:raise ValueError('Ambiguous attributes')
+    quoted='"'+escape(value,quote=True)+'"'
+    if not matches:return raw[:pos]+' '+name+'='+quoted+raw[pos:]
+    m=matches[0]
+    if m[2] is None:return raw[:m.end()]+'='+quoted+raw[m.end():]
+    return raw[:m.start(2)]+quoted+raw[m.end(2):]
 
 def apply(root,findings,edits):
     root=Path(root);byid={f['id']:f for f in findings};seen=set();changes={}
@@ -198,7 +215,7 @@ def apply(root,findings,edits):
         fid=edit['findingId']
         if fid not in byid or fid in seen:raise ValueError('Unknown or duplicate finding')
         seen.add(fid);f=byid[fid];value=plain(edit['value'],240);plain(edit['reason'],600)
-        path=confined(root,f['file']);text=path.read_text();tag=f['tag'];kind=f['kind']
+        path=confined(root,f['file']);text=path.read_bytes().decode('utf-8');tag=f['tag'];kind=f['kind']
         if sha(path)!=f['sourceSha256']:raise ValueError('Source changed since audit')
         if kind=='title':
             value=plain(value,120);span=title_span(text,Tags(text))
@@ -207,19 +224,24 @@ def apply(root,findings,edits):
         elif kind=='description' and tag is None:
             start=end=head_end(text);new='<meta name="description" content="'+escape(value,quote=True)+'">\n'
         else:
-            attrs=dict(tag['attrs']);attribute={'description':'content','image_alt':'alt','broken_link':'href'}[kind]
+            attribute={'description':'content','image_alt':'alt','broken_link':'href'}[kind]
             if kind=='broken_link':
                 u=urlsplit(value)
                 if u.scheme or u.netloc or '\\' in value:raise ValueError('Link repair must stay local')
                 target=local_target(root,f['file'],value)
                 if target is None or not target.is_file():raise ValueError('Link repair target does not exist')
-            attrs[attribute]=value;start=tag['start'];end=start+len(tag['raw'])
+            start=tag['start'];end=start+len(tag['raw'])
             if text[start:end]!=tag['raw']:raise ValueError('Source changed since audit')
-            new='<'+tag['tag']+''.join(' '+k+(('="'+escape(v,quote=True)+'"') if v is not None else '') for k,v in attrs.items())+'>'
+            new=replace_attribute(tag['raw'],attribute,value)
         changes.setdefault(path,[]).append((start,end,new))
     # Validate every operation before writing any file. Reverse offsets preserve source positions.
+    for ops in changes.values():
+        last=-1
+        for start,end,_ in sorted(ops):
+            if start<last or end<start:raise ValueError('Overlapping edits')
+            last=end
     for path,ops in changes.items():
-        text=path.read_text()
+        text=path.read_bytes().decode('utf-8')
         for start,end,new in sorted(ops,reverse=True):text=text[:start]+new+text[end:]
         write(path,text)
     return len(edits)
