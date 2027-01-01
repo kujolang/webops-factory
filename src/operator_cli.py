@@ -1,10 +1,10 @@
 """Command handlers shared by the local operator and read-only projections."""
 
-import sys, json, argparse, shutil
+import sys, json, shutil
 from pathlib import Path
 from siteops import read, write, sha, plain
 import factory as core
-from mission import run_path, plan, load, lock, identify, execute
+from mission import controller_hash, run_path, plan, load, lock, identify, execute
 from packet import verify_packet, seal
 from observations import compare
 
@@ -49,6 +49,21 @@ def transition(key, action, actor, reason, expected):
     with lock(state["siteId"]):
         if sha(root / "packet.json") != expected:
             raise ValueError("Stale packet identity")
+        plan_snapshot = read(root / "plan.json")
+        if (
+            plan_snapshot.get("controller") != controller_hash()
+            or plan_snapshot["pins"] != sha(core.ROOT / "sources.lock.json")
+            or plan_snapshot.get("runtime") != sha(core.ROOT / "package-lock.json")
+        ):
+            raise ValueError("Stale policy or toolchain")
+        import tempfile
+        from siteops import intake
+
+        with tempfile.TemporaryDirectory() as tmp:
+            if intake(Path(plan_snapshot["source"]), Path(tmp) / "before") != read(
+                root / "intake.json"
+            ):
+                raise ValueError("Original source drift")
         if state["mode"] == "fixture":
             raise ValueError("Fixture decisions are prohibited")
         if (root.parent.parent / "locks" / (key + ".next")).exists():
@@ -57,7 +72,10 @@ def transition(key, action, actor, reason, expected):
         if action in ("pass", "revise"):
             if state["status"] != "pending_review":
                 raise ValueError("Expected pending review")
-            if actor == read(root / "plan.json").get("author"):
+            if (
+                plain(actor, 120).casefold()
+                == read(root / "plan.json").get("author", "").casefold()
+            ):
                 raise ValueError("Require a separate reviewer")
             review.update(
                 reviewer=plain(actor, 120),
@@ -92,10 +110,33 @@ def transition(key, action, actor, reason, expected):
 
 
 def restart(key, values=None, actor=None):
+    root = run_path(key)
+    if not (root / "packet.json").exists():
+        state = load(root / "state.json")
+        with lock(state["siteId"]):
+            # A killed process leaves a checkpoint but cannot retain its advisory lock.
+            if (
+                state["status"] != "running"
+                or state["id"] != key
+                or (root / "packet.json").exists()
+            ):
+                raise ValueError("Unverified checkpoint")
+            p = load(root / "plan.json")
+            if p["siteId"] != state["siteId"] or p["mode"] != state["mode"]:
+                raise ValueError("Inconsistent checkpoint")
+            state.update(status="cancelled", error="Interrupted before sealing")
+            write(root / "state.json", state)
+            seal(root)
     root = verified(key)
     state = read(root / "state.json")
     p = read(root / "plan.json")
-    if p["pins"] != sha(core.ROOT / "sources.lock.json"):
+    if p["siteId"] != state["siteId"] or p["mode"] != state["mode"]:
+        raise ValueError("Plan changed")
+    if p.get("controller") != controller_hash():
+        raise ValueError("Controller changed. Start a fresh mission")
+    if p["pins"] != sha(core.ROOT / "sources.lock.json") or p.get("runtime") != sha(
+        core.ROOT / "package-lock.json"
+    ):
         raise ValueError("Tool pins changed. Start a new plan")
     if values is not None:
         if (
@@ -111,7 +152,11 @@ def restart(key, values=None, actor=None):
             author=plain(actor, 120),
         )
     else:
-        if state["status"] not in ("cancelled", "blocked") or p["mode"] == "live":
+        if state["status"] not in ("cancelled", "blocked") or p["mode"] not in (
+            "inspect",
+            "fixture",
+            "authored",
+        ):
             raise ValueError("Resume needs an interrupted offline run")
         if (root / "values.json").exists():
             values = read(root / "values.json")
@@ -132,6 +177,8 @@ def commands(sub):
         s.add_argument("mission")
         s.add_argument("--source")
         s.add_argument("--search")
+        if name == "plan":
+            s.add_argument("--preview-live", action="store_true")
         if name == "propose":
             modes = s.add_mutually_exclusive_group(required=True)
             modes.add_argument("--values")
@@ -184,6 +231,22 @@ def dispatch(a):
         )
         p = plan(a.mission, a.source, mode)
         if name == "plan":
+            if a.preview_live:
+                import tempfile
+                from siteops import intake, audit
+
+                p = plan(a.mission, a.source, "live")
+                with tempfile.TemporaryDirectory() as tmp:
+                    snap = Path(tmp) / "before"
+                    manifest = intake(Path(p["source"]), snap)
+                    p["outboundPreview"] = dict(
+                        objective=p["objective"],
+                        findings=audit(snap),
+                        **core.site_context(snap, manifest),
+                    )
+                    p["reviewAlsoIncludes"] = (
+                        "Generated edits, reasons and candidate diff"
+                    )
             return p
         if mode == "authored":
             p["author"] = plain(a.author, 120)
@@ -212,6 +275,9 @@ def dispatch(a):
         dest = Path(a.destination).absolute()
         if dest.resolve().is_relative_to(core.RUNS.resolve()) or dest.exists():
             raise ValueError("Select a new folder outside runs")
+        source = Path(read(root / "plan.json")["source"]).resolve()
+        if dest.resolve().is_relative_to(source):
+            raise ValueError("Do not export into the source tree")
         if a.redact:
             dest.mkdir()
             state = read(root / "state.json")

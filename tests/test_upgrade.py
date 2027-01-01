@@ -95,3 +95,122 @@ class Limits(unittest.TestCase):
         self.assertEqual(len(r["search"]["unmatched"]), 1)
         with self.assertRaises(ValueError):
             observations.prioritize(r, s, "wrong")
+
+
+class Hardening(unittest.TestCase):
+    def test_inventory(self):
+        with tempfile.TemporaryDirectory() as n:
+            root = Path(n)
+            site = root / "export"
+            site.mkdir()
+            for i in range(121):
+                write(site / (str(i) + ".html"), '<html lang="en"></html>')
+            with self.assertRaises(ValueError):
+                siteops.intake(site, root / "repair")
+            self.assertEqual(
+                len(siteops.intake(site, root / "audit", inventory_only=True)), 121
+            )
+
+    def test_exception(self):
+        p = mission.plan(mission.core.ROOT / "examples/docs.json")
+        site = Path(p["source"])
+        before = mission.report(site, p, None)
+        first = before["findings"][0]
+        p["request"]["exceptions"] = [
+            dict(
+                identity=first["identity"],
+                expires="2099-01-01",
+                reason="Pending translation",
+                owner="Test",
+            )
+        ]
+        acknowledged = mission.report(site, p, None)
+        self.assertIn(
+            "acknowledged", observations.compare(before, acknowledged)["changes"]
+        )
+        p["request"]["exceptions"][0]["expires"] = "2000-01-01"
+        expired = mission.report(site, p, None)
+        self.assertIn(
+            "regressed", observations.compare(acknowledged, expired)["changes"]
+        )
+
+    def test_interrupted(self):
+        import operator_cli as ops
+        from unittest.mock import patch
+
+        core = mission.core
+        with (
+            tempfile.TemporaryDirectory() as n,
+            patch.object(core, "RUNTIME", Path(n)),
+            patch.object(core, "RUNS", Path(n) / "runs"),
+        ):
+            key = mission.identify()
+            root = mission.run_path(key)
+            p = mission.plan(core.ROOT / "examples/docs.json")
+            write(root / "plan.json", p)
+            write(
+                root / "state.json",
+                dict(
+                    id=key,
+                    mode="inspect",
+                    status="running",
+                    siteId=p["siteId"],
+                    attempt=1,
+                    revision=0,
+                ),
+            )
+            with mission.lock(p["siteId"]), self.assertRaises(BlockingIOError):
+                ops.restart(key)
+            self.assertFalse((root / "packet.json").exists())
+            with patch.object(ops, "execute", return_value="restart") as retry:
+                self.assertEqual(ops.restart(key), "restart")
+                self.assertEqual(retry.call_args.args[-1], 2)
+            self.assertEqual(packet.verify_packet(root)["status"], "cancelled")
+
+    def test_fixture_ids_and_bytes(self):
+        root = mission.core.ROOT
+        with tempfile.TemporaryDirectory() as n:
+            folder = Path(n)
+            for kind in ("docs", "studio-site"):
+                source = root / "examples" / kind
+                run = folder / kind
+                manifest = siteops.intake(source, run / "before")
+                f = audit(run / "before")
+                if kind == "docs":
+                    edits = read(root / "examples/owner.json")["edits"]
+                else:
+                    values = read(root / "examples/studio.json")["fixtureValues"]
+                    edits = [
+                        dict(
+                            findingId=t["id"],
+                            value=values[t["file"] + ":" + t["kind"]],
+                            reason="fixture",
+                        )
+                        for t in f
+                    ]
+                mission.diff(run, manifest, edits, f)
+                self.assertEqual(audit(run / "candidate"), [])
+                import subprocess
+
+                replay = run / "replay"
+                shutil.copytree(run / "before", replay)
+                subprocess.run(
+                    ["git", "apply", run / "patches/repairs.diff"],
+                    cwd=replay,
+                    check=True,
+                )
+                for e in manifest:
+                    self.assertEqual(
+                        siteops.sha(replay / e["path"]),
+                        siteops.sha(run / "candidate" / e["path"]),
+                    )
+                    self.assertEqual(siteops.sha(source / e["path"]), e["sha256"])
+
+    def test_mcp(self):
+        import reader
+
+        self.assertEqual(len(reader.request("tools/list", {})["tools"]), 5)
+        with self.assertRaises(ValueError):
+            reader.call("review", {})
+        with self.assertRaises(ValueError):
+            reader.call("history", dict(offset=-1))

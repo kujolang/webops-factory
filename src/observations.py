@@ -201,8 +201,10 @@ def compare(old, new, earlier=None):
     policy = old["policy"] != new["policy"]
     for key in sorted(a.keys() | b.keys()):
         f = b.get(key, a.get(key))
-        if key in a and key in b:
-            status = "persistent"
+        if key in b and f.get("acknowledged"):
+            status = "acknowledged"
+        elif key in a and key in b:
+            status = "regressed" if a[key].get("acknowledged") else "persistent"
         elif key in b:
             status = "regressed" if key in c else "new"
         elif f["file"] not in new["pages"] or policy:
@@ -213,7 +215,8 @@ def compare(old, new, earlier=None):
             dict(file=f["file"], kind=f["kind"], id=f["id"], identity=f["identity"])
         )
     return dict(
+        followUp=[f for k in ("new", "regressed") for f in changes.get(k, [])],
         policyChanged=policy,
         changes=dict(changes),
-        quiet=not policy and not (changes.keys() - {"persistent"}),
+        quiet=not policy and not (changes.keys() - {"persistent", "acknowledged"}),
     )

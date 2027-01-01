@@ -10,7 +10,7 @@ def inventory(root):
     total = 0
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Expected packet directory")
-    for p in sorted(root.rglob("*")):
+    for p in root.rglob("*"):
         info = p.lstat()
         if stat.S_ISDIR(info.st_mode):
             continue
@@ -91,7 +91,29 @@ def verify_packet(root):
                 "evidence/before/lens/lens-report.json",
             ]
         )
-        for f in read(root / "intake.json"):
+        manifest_files = read(root / "intake.json")
+        expected = {f["path"] for f in manifest_files}
+        if not expected or len(expected) != len(manifest_files):
+            raise ValueError("Invalid source inventory")
+        for area in ["before"] if status == "observed" else ["before", "candidate"]:
+            if {
+                k.split("/", 1)[1] for k in files if k.startswith(area + "/")
+            } != expected:
+                raise ValueError("Unexpected tree membership")
+        for report in (
+            ["report.json"] if status == "observed" else ["report.json", "after.json"]
+        ):
+            coverage = read(root / report)["coverage"]
+            if "index.html" not in coverage["rendered"]:
+                raise ValueError("Missing homepage")
+            for route in coverage["rendered"].values():
+                for size in ("mobile", "desktop"):
+                    if (
+                        files[route["path"] + "/screenshots/" + size + ".png"][0]
+                        != route["screens"][size]
+                    ):
+                        raise ValueError("Screenshot drift")
+        for f in manifest_files:
             if files["before/" + f["path"]][0] != f["sha256"]:
                 raise ValueError("Source drift")
             if status != "observed":
@@ -112,6 +134,13 @@ def verify_packet(root):
                 root / "after-findings.json"
             ):
                 raise ValueError("Review drift")
+            if (
+                status == "pending_review"
+                and review["verdict"] != "incomplete"
+                or status == "revise"
+                and review["verdict"] != "revise"
+            ):
+                raise ValueError("Inconsistent verdict")
             if status in ("accepted", "rejected", "approval_required") and (
                 review["verdict"] != "pass"
                 or review["findings"]

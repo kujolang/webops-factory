@@ -172,7 +172,7 @@ def site_context(snapshot, manifest):
     return {
         'pages': {p.relative_to(snapshot).as_posix(): captured_text(p) for p in snapshot.rglob('*.html')},
         'availableFiles': list(expected),
-        'illustrations': {p.name: captured_text(p) for p in snapshot.rglob('*.svg') if p.stat().st_size < 20000},
+        'illustrations': {p.relative_to(snapshot).as_posix(): captured_text(p) for p in snapshot.rglob('*.svg') if p.stat().st_size < 20000},
     }
 
 
@@ -268,9 +268,13 @@ class Floor(LocalFiles):
         self.send_error(404)
 
 def doctor():
-    required=[KUJO,ROOT/'node_modules/.bin/codex',DEPS/'siteprobe/siteprobe',DEPS/'lens/lens',DEPS/'lens/bridge/node_modules/playwright-core/package.json',DEPS/'kujo-agents/webops/site-qa-operator/AGENT.md']
+    required=[DEPS/'contentgraph/contentgraph',KUJO,ROOT/'node_modules/.bin/codex',DEPS/'siteprobe/siteprobe',DEPS/'lens/lens',DEPS/'lens/bridge/node_modules/playwright-core/package.json',DEPS/'kujo-agents/webops/site-qa-operator/AGENT.md']
     missing=[str(p.relative_to(ROOT)) for p in required if not p.exists()]
-    if missing:print(json.dumps({'ok':False,'missing':missing}));return 1
+    if missing:print(json.dumps({'ok':False,'missing':missing,'next':'Run npm ci and npm run setup'}));return 1
+    for name,item in read(ROOT/'sources.lock.json')['repositories'].items():
+        check=subprocess.run(['git','rev-parse','HEAD'],cwd=DEPS/name,text=True,capture_output=True,timeout=10)
+        if check.returncode or check.stdout.strip()!=item['commit']:
+            print(json.dumps({'ok':False,'drift':name,'next':'Preserve local edits, move the changed dependency aside and rerun setup'}));return 1
     browser=subprocess.run(['node',str(ROOT/'scripts/check-browser.mjs')],capture_output=True,text=True,timeout=30)
     if browser.returncode:print(json.dumps({'ok':False,'error':'Chromium could not launch. Run npm run setup; on Linux install Playwright system dependencies.'}));return 1
     p=subprocess.run([str(DEPS/'siteprobe/siteprobe'),'doctor'],env={**os.environ,'KUJO_BIN':str(KUJO)},capture_output=True,text=True,timeout=30)

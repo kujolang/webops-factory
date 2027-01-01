@@ -1,6 +1,6 @@
 """Exercise real offline tools. Simulate decisions only in a disposable test store."""
 
-import json, sys, tempfile, shutil, time, subprocess, os, threading
+import json, sys, tempfile, shutil, time, subprocess, os
 from pathlib import Path
 from unittest.mock import patch
 

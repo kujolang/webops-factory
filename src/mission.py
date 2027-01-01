@@ -1,6 +1,6 @@
 """Local, isolated WebOps inspections and candidate revisions."""
 
-import difflib, os, shutil, time, tempfile, re, signal, uuid, fcntl, json
+import difflib, shutil, time, tempfile, re, uuid, fcntl, json
 from contextlib import contextmanager
 from datetime import datetime, timezone, date
 from pathlib import Path
@@ -48,7 +48,7 @@ def plan(path, source=None, mode="inspect"):
         site.is_symlink()
         or not site.is_dir()
         or site.resolve() in core.RUNTIME.resolve().parents
-        or site.resolve() == core.RUNTIME.resolve()
+        or site.resolve().is_relative_to(core.RUNTIME.resolve())
     ):
         raise ValueError("Use a separate real static export directory")
     key = request.get("siteId", digest(str(site.resolve()))[:20])
@@ -87,7 +87,20 @@ def plan(path, source=None, mode="inspect"):
         excluded=excluded,
         providerLimit=limit if mode == "live" else 0,
         pins=sha(core.ROOT / "sources.lock.json"),
+        runtime=sha(core.ROOT / "package-lock.json"),
+        controller=controller_hash(),
+        budget=dict(maxSeconds=2700, maxWorkerBytes=150000, maxCandidateFiles=120),
         productionMutation=False,
+    )
+
+
+def controller_hash():
+    return digest(
+        {
+            f.name: sha(f)
+            for pattern in ("src/*.py", "scripts/*.mjs")
+            for f in sorted(core.ROOT.glob(pattern))
+        }
     )
 
 
@@ -107,6 +120,8 @@ def run_path(rid):
 
 @contextmanager
 def lock(key):
+    if not re.fullmatch("[a-zA-Z0-9_-]{1,64}", key):
+        raise ValueError("Invalid lock identity")
     folder = core.RUNTIME / "locks"
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / key).open("a") as stream:
@@ -120,13 +135,23 @@ def report(site, p, search):
         siteId=p["siteId"],
         excluded=p["excluded"],
         policy=digest(
-            [p["pins"], p["excluded"], p["journeys"], p["request"].get("locales")]
+            [
+                p["pins"],
+                p.get("runtime"),
+                p.get("controller"),
+                p["excluded"],
+                p["journeys"],
+                p["request"].get("locales"),
+            ]
         ),
     )
     r["exceptions"] = [
         dict(e, active=date.fromisoformat(e["expires"]) >= date.today())
         for e in p["request"].get("exceptions", [])
     ]
+    active = {e["identity"] for e in r["exceptions"] if e["active"]}
+    for f in r["findings"] + r["advisories"]:
+        f["acknowledged"] = f["identity"] in active
     if search and search["property"] != p["request"].get("property"):
         raise ValueError("Wrong analytics property")
     prioritize(r, search, p["siteId"])
@@ -364,14 +389,21 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                     raise ValueError("Call budget exhausted")
                 state["providerCalls"] += 1
                 save()
-            return core.propose(
+            result = core.propose(
                 run, key, role, task, data, schema, p["mode"] == "fixture"
             )
+            state.setdefault("usage", {})[key] = read(
+                run / "proposals" / (key + ".json")
+            ).get("usage", [])
+            save()
+            return result
 
         write(run / "plan.json", p)
         save()
         try:
             stage(0, "Snapshot")
+            if p["mode"] == "live" and not p["providerLimit"]:
+                raise ValueError("Live work not enabled for this profile")
             if shutil.disk_usage(run).free < 600_000_000:
                 raise ValueError("Insufficient local storage")
             source = Path(p["source"])
@@ -381,7 +413,7 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                 write(run / "search.json", search)
             if values:
                 write(run / "values.json", values)
-            manifest = intake(source, site)
+            manifest = intake(source, site, inventory_only=p["mode"] == "inspect")
             for f in p["excluded"]:
                 item = confined(site, f)
                 if not item.is_file() or item.relative_to(site).as_posix() != f:
@@ -392,6 +424,33 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
             stage(1, "Inspect")
             r = report(site, p, search)
             r["snapshot"] = digest(manifest)
+            r["batches"] = [
+                [e["path"] for e in manifest[i : i + 120]]
+                for i in range(0, len(manifest), 120)
+            ]
+            write(
+                run / "handoff.json",
+                {
+                    "schema": 1,
+                    "permission": p["permission"],
+                    "workflow": "webops-site-bootstrap"
+                    if p["mode"] == "inspect"
+                    else "webops-finding-to-fix",
+                    "assignments": [
+                        dict(
+                            owner=f["owner"],
+                            findingId=f["id"],
+                            sourceSha256=f["sourceSha256"],
+                        )
+                        for f in r["findings"]
+                    ],
+                    "executor": p["mode"],
+                    "reviewer": "site-qa-operator"
+                    if p["mode"] == "live"
+                    else "external review required",
+                    "effects": ["local evidence"],
+                },
+            )
             findings = r["findings"]
             state["counts"] = dict(
                 before=len(findings), pages=len(r["pages"]), after=None
@@ -445,6 +504,16 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                     repaired=len(findings) - len(after["findings"]),
                 )
                 observe(run, candidate, "after", after, targets)
+                after["visualChanges"] = {
+                    name: [
+                        v
+                        for v in ("desktop", "mobile")
+                        if result["screens"][v]
+                        != r["coverage"]["rendered"][name]["screens"][v]
+                    ]
+                    for name, result in after["coverage"]["rendered"].items()
+                }
+                write(run / "after.json", after)
                 if after["findings"] or any(
                     v["exit"]
                     or v["overflow"]
@@ -461,6 +530,8 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                     verdict="incomplete", findings=["Independent review required"]
                 )
                 if p["mode"] == "live":
+                    review_schema = json.loads(json.dumps(core.REVIEW))
+                    review_schema["properties"]["verdict"]["enum"].append("incomplete")
                     verdict = call(
                         "independent-review",
                         "site-qa-operator",
@@ -471,11 +542,15 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                             diff=patch,
                             **core.site_context(site, manifest),
                         ),
-                        core.REVIEW,
+                        review_schema,
                     )
                     if (
-                        verdict["verdict"] not in ("pass", "revise")
+                        verdict["verdict"] not in ("pass", "revise", "incomplete")
                         or not isinstance(verdict["findings"], list)
+                        or any(
+                            not isinstance(x, str) or not x.strip()
+                            for x in verdict["findings"]
+                        )
                         or (verdict["verdict"] == "pass") != (not verdict["findings"])
                     ):
                         raise ValueError("Contradictory review")
@@ -492,7 +567,10 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                 state["stage"] = 6
             check()
             for f in manifest:
-                if sha(confined(source, f["path"])) != f["sha256"]:
+                if (
+                    sha(confined(source, f["path"])) != f["sha256"]
+                    or sha(confined(site, f["path"])) != f["sha256"]
+                ):
                     raise ValueError("Original changed")
         except (Exception, KeyboardInterrupt) as exc:
             state.update(

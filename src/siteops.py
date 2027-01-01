@@ -68,7 +68,7 @@ class StaticMarkup(HTMLParser):
     handle_startendtag = handle_starttag
 
 
-def intake(source,destination):
+def intake(source,destination,*,inventory_only=False):
     # Keep each path component bound to its opened directory while snapshotting.
     directory_flags=os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW
     file_flags=os.O_RDONLY|os.O_NONBLOCK|os.O_NOFOLLOW
@@ -94,7 +94,7 @@ def intake(source,destination):
                     raise ValueError('Site entries must be regular files or directories: '+str(path))
                 if path.suffix.lower() not in EXTENSIONS:
                     raise ValueError('Unsupported file: '+str(path))
-                if len(files)>=MAX_FILES:raise ValueError('Site exceeds intake bounds')
+                if len(files)>=MAX_FILES*(4 if inventory_only else 1):raise ValueError('Site exceeds intake bounds')
                 remaining=MAX_BYTES-total
                 with os.fdopen(os.open(entry.name,file_flags,dir_fd=directory),'rb') as file:
                     info=os.fstat(file.fileno())
