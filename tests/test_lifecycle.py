@@ -157,3 +157,55 @@ class ReportTests(unittest.TestCase):
             write(folder / "after.json", report)
             with self.assertRaisesRegex(ValueError, "Failed candidate"):
                 check()
+
+
+class BrowserBatchTests(unittest.TestCase):
+    def test_pair_overlaps_and_preserves_input_order(self):
+        from threading import Barrier, Event
+
+        paired = Barrier(2, timeout=5)
+        second = Event()
+
+        def inspect(name):
+            if name != "last":
+                paired.wait()
+            if name == "first":
+                self.assertTrue(second.wait(5))
+            elif name == "second":
+                second.set()
+            return name.upper()
+
+        names = ["first", "second", "last"]
+        results = mission.browser_batch(names, inspect, lambda: None)
+        self.assertEqual(list(results), names)
+        self.assertEqual(list(results.values()), ["FIRST", "SECOND", "LAST"])
+
+    def test_failure_joins_sibling_and_skips_remaining_routes(self):
+        from threading import Barrier
+
+        paired = Barrier(2, timeout=5)
+        completed = []
+
+        def inspect(name):
+            if name == "later":
+                self.fail("Dispatched beyond the failed pair")
+            paired.wait()
+            if name == "first":
+                raise ValueError("Lens failed")
+            completed.append(name)
+
+        with self.assertRaisesRegex(ValueError, "Lens failed"):
+            mission.browser_batch(["first", "second", "later"], inspect, lambda: None)
+        self.assertEqual(completed, ["second"])
+
+    def test_cancellation_stops_dispatch_inside_pair(self):
+        started = []
+        remaining = iter([True, False])
+
+        def checkpoint():
+            if not next(remaining):
+                raise mission.Cancelled()
+
+        with self.assertRaises(mission.Cancelled):
+            mission.browser_batch(["first", "second"], started.append, checkpoint)
+        self.assertEqual(started, ["first"])

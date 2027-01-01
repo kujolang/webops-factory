@@ -1,6 +1,7 @@
 """Local, isolated WebOps inspections and candidate revisions."""
 
 import difflib, shutil, time, tempfile, re, uuid, fcntl, json
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, ExitStack
 from datetime import datetime, timezone, date
 from pathlib import Path
@@ -158,75 +159,85 @@ def report(site, p, search):
     return r
 
 
-def check_routes(run, site, label, targets, checkpoint):
-    out = run / "evidence" / label
+def browser_batch(names, work, checkpoint):
+    # Submit only one pair at a time. On failure, join the other tool before
+    # closing the preview or sealing evidence. Never queue the remaining site.
     results = {}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for start in range(0, len(names), 2):
+            pending = {}
+            for name in names[start : start + 2]:
+                checkpoint()
+                pending[name] = pool.submit(work, name)
+            for name, job in pending.items():
+                results[name] = job.result()
+    return results
+
+
+def check_routes(run, site, label, targets, checkpoint, *, crawl=False):
+    out = run / "evidence" / label
+    names = sorted(targets)
+
+    def inspect(name):
+        if name is None:
+            scan = core.command(
+                ["node", core.ROOT / "scripts/journeys.mjs", origin, *names],
+                core.ROOT,
+                out / ("journeys-" + digest(names)[:12] + ".json"),
+                240,
+            )
+            if scan.returncode:
+                raise ValueError("Journey check unavailable")
+            return json.loads(scan.stdout)
+        if name == "index.html":
+            folder = out / "lens"
+            receipt = out / "lens-command.json"
+            url = origin
+        else:
+            folder = out / "routes" / digest(name)[:16]
+            receipt = folder.parent / (folder.name + ".json")
+            url = origin + "/" + quote(name)
+        code = core.lens_check(url, folder, receipt).returncode
+        if code not in (0, 1) or not (folder / "lens-report.json").exists():
+            raise ValueError("Lens unavailable for " + name)
+        dom = read(folder / "dom-summary.json")
+        if {d["viewport"] for d in dom} != {"mobile", "desktop"}:
+            raise ValueError("Missing viewport")
+        return dict(
+            path=folder.relative_to(run).as_posix(),
+            exit=code,
+            skippedLinks=[
+                a["skipped_reason"]
+                for a in read(folder / "links.json")
+                if not a["checked"] and a["skipped_reason"] != "duplicate_url"
+            ],
+            overflow=[
+                d["viewport"]
+                for d in dom
+                if d["overflow_elements"] or d["document_width"] > d["viewport_width"]
+            ],
+            screens={
+                v: sha(folder / "screenshots" / (v + ".png"))
+                for v in ("desktop", "mobile")
+            },
+        )
+
     checkpoint()
     with core.Server(site) as origin:
-        scan = core.command(
-            ["node", core.ROOT / "scripts/journeys.mjs", origin, *sorted(targets)],
-            core.ROOT,
-            out / ("journeys-" + digest(sorted(targets))[:12] + ".json"),
-            240,
-        )
-        if scan.returncode:
-            raise ValueError("Journey check unavailable")
-        journeys = json.loads(scan.stdout)
-        for name in sorted(targets):
-            checkpoint()
-            if name == "index.html":
-                folder = out / "lens"
-                code = read(out / "lens-command.json")["exitCode"]
-            else:
-                folder = out / "routes" / digest(name)[:16]
-                code = core.command(
-                    [
-                        core.DEPS / "lens/lens",
-                        "check",
-                        origin + "/" + quote(name),
-                        "--out",
-                        folder,
-                        "--check-links",
-                        "--accessibility",
-                        "--fail-on",
-                        "error",
-                        "--json",
-                    ],
-                    core.DEPS / "lens",
-                    folder.parent / (folder.name + ".json"),
-                    240,
-                ).returncode
-            if code not in (0, 1):
-                raise ValueError("Lens unavailable for " + name)
-            dom = read(folder / "dom-summary.json")
-            if {d["viewport"] for d in dom} != {"mobile", "desktop"}:
-                raise ValueError("Missing viewport")
-            results[name] = dict(
-                path=folder.relative_to(run).as_posix(),
-                exit=code,
-                journey=journeys[name],
-                skippedLinks=[
-                    a["skipped_reason"]
-                    for a in read(folder / "links.json")
-                    if not a["checked"] and a["skipped_reason"] != "duplicate_url"
-                ],
-                overflow=[
-                    d["viewport"]
-                    for d in dom
-                    if d["overflow_elements"]
-                    or d["document_width"] > d["viewport_width"]
-                ],
-                screens={
-                    v: sha(folder / "screenshots" / (v + ".png"))
-                    for v in ("desktop", "mobile")
-                },
-            )
+        if crawl:
+            out.mkdir(parents=True)
+            core.crawl_evidence(origin, out, checkpoint)
+        # One shared journey scan accompanies the per-page Lens checks.
+        results = browser_batch(names + [None], inspect, checkpoint)
+    journeys = results.pop(None)
+    for name in names:
+        results[name]["journey"] = journeys[name]
     write(out / "routes.json", results)
     return results
 
 
 def observe(run, site, label, r, targets, checkpoint):
-    core.evidence(run, site, label, checkpoint)
+    rendered = check_routes(run, site, label, targets, checkpoint, crawl=True)
     out = run / "evidence" / label
     pages = [
         json.loads(line)
@@ -239,7 +250,7 @@ def observe(run, site, label, r, targets, checkpoint):
         notCrawled=sorted(set(r["pages"]) - crawl),
         maxDepth=3,
         maxPages=30,
-        rendered=check_routes(run, site, label, targets, checkpoint),
+        rendered=rendered,
     )
     graph = out / "graph"
     for cmd in (

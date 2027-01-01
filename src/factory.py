@@ -89,17 +89,23 @@ def command(args,cwd,log,timeout=180):
     write(log,{'command':[str(x) for x in args],'exitCode':p.returncode,'durationSeconds':round(time.monotonic()-started,3),'stdout':p.stdout[-60000:],'stderr':p.stderr[-12000:]})
     return p
 
+def crawl_evidence(url,out,checkpoint):
+    if checkpoint:checkpoint()
+    p=command([DEPS/'siteprobe/siteprobe','crawl',url,'--out',out/'siteprobe','--allow-private-network','--max-pages','30','--max-depth','3','--max-output-bytes','10485760','--json'],DEPS/'siteprobe',out/'siteprobe-command.json')
+    if p.returncode:raise ValueError('SiteProbe failed; inspect evidence receipt')
+    if checkpoint:checkpoint()
+    p=command([DEPS/'siteprobe/siteprobe','verify',out/'siteprobe'],DEPS/'siteprobe',out/'siteprobe-verify.json')
+    if p.returncode:raise ValueError('SiteProbe artifact verification failed')
+
+def lens_check(url,folder,receipt):
+    return command([DEPS/'lens/lens','check',url,'--out',folder,'--check-links','--accessibility','--fail-on','error','--json'],DEPS/'lens',receipt,240)
+
 def evidence(run,site,label,checkpoint=None):
     out=run/'evidence'/label;out.mkdir(parents=True)
     with Server(site) as url:
+        crawl_evidence(url,out,checkpoint)
         if checkpoint:checkpoint()
-        p=command([DEPS/'siteprobe/siteprobe','crawl',url,'--out',out/'siteprobe','--allow-private-network','--max-pages','30','--max-depth','3','--max-output-bytes','10485760','--json'],DEPS/'siteprobe',out/'siteprobe-command.json')
-        if p.returncode:raise ValueError('SiteProbe failed; inspect evidence receipt')
-        if checkpoint:checkpoint()
-        p=command([DEPS/'siteprobe/siteprobe','verify',out/'siteprobe'],DEPS/'siteprobe',out/'siteprobe-verify.json')
-        if p.returncode:raise ValueError('SiteProbe artifact verification failed')
-        if checkpoint:checkpoint()
-        p=command([DEPS/'lens/lens','check',url,'--out',out/'lens','--check-links','--accessibility','--fail-on','error','--json'],DEPS/'lens',out/'lens-command.json',240)
+        p=lens_check(url,out/'lens',out/'lens-command.json')
         if p.returncode not in (0,1) or not (out/'lens/lens-report.json').exists():raise ValueError('Lens browser check failed; inspect evidence receipt')
     return {'siteprobe':'evidence/'+label+'/siteprobe','lens':'evidence/'+label+'/lens','lensExitCode':p.returncode}
 
