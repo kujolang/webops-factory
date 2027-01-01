@@ -104,3 +104,65 @@ class VerifiedComparisonTests(unittest.TestCase):
             self.assertEqual(
                 operator_cli.comparison("a", "b", "c"), observations.compare(*reports)
             )
+
+    def test_pagination_crosses_groups_and_respects_byte_limit(self):
+        result = dict(
+            policyChanged=False,
+            quiet=False,
+            lostCoverage={"imported": ["a", "b"], "crawled": ["c"]},
+            browserRegressions=[dict(file="d", checks=["lens"])],
+            changes={
+                "new": [dict(file=str(i)) for i in range(18)],
+                "resolved": [dict(file="x" * 32000), dict(file="last")],
+            },
+        )
+        with patch.object(operator_cli, "comparison", return_value=result):
+
+            def page(offset):
+                return reader.call("compare", dict(old="a", new="b", offset=offset))
+
+            first = page(0)
+            self.assertEqual(first["total"], 25)
+            self.assertEqual(first["nextOffset"], 20)
+            self.assertEqual(
+                first["items"][3],
+                dict(scope="crawled", change="coverageLost", file="c"),
+            )
+            self.assertEqual(first["items"][4]["change"], "browserRegression")
+            self.assertEqual(
+                [r["file"] for r in page(20)["items"]],
+                ["15", "16", "17", "x" * 32000, "last"],
+            )
+            result["changes"]["resolved"].insert(1, dict(file="y" * 32000))
+            self.assertEqual(page(20)["nextOffset"], 24)
+            self.assertEqual(page(24)["items"][0]["file"], "y" * 32000)
+            self.assertEqual(page(99), dict(total=26, items=[], nextOffset=None))
+
+    def test_late_page_skips_unrequested_records(self):
+        class Untouched(list):
+            def __iter__(self):
+                raise AssertionError("Unexpected traversal")
+
+            def __getitem__(self, index):
+                raise AssertionError("Unexpected copy")
+
+        result = dict(
+            policyChanged=False,
+            quiet=False,
+            lostCoverage={},
+            browserRegressions=[],
+            changes={
+                "persistent": Untouched([{}] * 2000),
+                "resolved": [dict(file="last")],
+            },
+        )
+        with patch.object(operator_cli, "comparison", return_value=result):
+            page = reader.call("compare", dict(old="a", new="b", offset=2001))
+        self.assertEqual(
+            page,
+            dict(
+                total=2002,
+                items=[dict(change="resolved", file="last")],
+                nextOffset=None,
+            ),
+        )
