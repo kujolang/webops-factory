@@ -106,5 +106,25 @@
     "error": null,
     "seconds": 6.494
   },
-  "recovery": "cancelled, resumed, duplicate refused"
+  "recovery": "cancelled, resumed, duplicate refused",
+  "liveAttempts": [
+    {
+      "id": "20270101T012912Z-4aaece51",
+      "status": "blocked",
+      "sha256": "af3cba66674f9d84d0cd01efe6737113f98976b1d27f08c78e523d39e234cc3c",
+      "files": 66,
+      "mode": "live",
+      "counts": {
+        "before": 5,
+        "pages": 3,
+        "after": null
+      },
+      "providerLimit": 4,
+      "providerCalls": 1,
+      "productionMutation": false,
+      "seconds": 13.489,
+      "roles": [],
+      "lastStage": "Propose"
+    }
+  ]
 }

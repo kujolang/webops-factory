@@ -91,10 +91,10 @@ def check(ledger):
         or after["navigation"]["median"] > before["navigation"]["median"] * 0.8
     ):
         raise ValueError("Benchmark evidence drift")
-    if ledger["results"]["W11"]["status"] == "passed" and not proofs.get(
-        "authorizedLive"
-    ):
-        raise ValueError("Missing fresh live receipt")
+    if ledger["results"]["W11"]["status"] == "passed":
+        from live_receipt import validate
+
+        validate(proofs.get("authorizedLive"))
     return totals
 
 
