@@ -52,10 +52,18 @@ These commands illustrate distinct people making actual decisions. Actor names a
 
 Use cancel ID for a running v2 mission. Cancellation takes effect at checkpoints. Use resume ID for a cancelled or blocked offline run. Resume validates the parent and starts a fresh attempt with new checks, keeping the previous evidence. No completed evidence or provider charge is silently reused. When the toolchain changes, re-plan. Use a new profile for a corrected missing route. A lock conflict means wait for the other writer on that site. Check disk space and browser availability before retrying. Keep .runtime private and retain previous versions until rollback is verified.
 
-The stdio command python3 src/factory.py mcp exposes history, status, findings, compare and evidence. Results are read-only, with offset pagination in groups of 20 for lists. History is limited to the most recent 200 runs. Connect only to trusted local clients. See the [skill](../skills/webops/SKILL.md).
+The stdio command python3 src/factory.py mcp exposes history, status, findings, compare and evidence. Results are read-only, with offset pagination in groups of up to 20 for lists. History is limited to the most recent 200 runs. Connect only to trusted local clients. See the [skill](../skills/webops/SKILL.md).
 
 Only after consent, preview the outbound source with python3 src/factory.py plan examples/studio.json --preview-live. The preview contains private text. The separate propose examples/studio.json --live command sends scoped context and generated edits to Codex, up to four role calls, subject to account terms. Usage receipts live in proposals/. Unknown cost remains null. Never resume an uncertain provider call automatically. Keep all credentials outside exports.
 
 ## Upgrade and rollback
 
 Install in a separate folder. Keep the v0.1.1 installation intact. Copy the private legacy run folders you need, preserving their names, and use verify ID on v1 packages. Use verify-bundle for v2. Return to the original checkout to roll back. It cannot interpret v2. The automated exercise bash scripts/portability.sh needs the v0.1.1 Git tag. It creates disposable installations and checks both histories. If setup was interrupted, confirm the process has exited and preserve the stale setup.lock directory outside .runtime before retrying. Never discard edited pins.
+
+## Comparison and retry behavior after hardening
+
+Compare inspects the original reports in both packets. Exit 2 takes precedence when any supplied policy differs, a previously imported page is absent, or a remaining page loses crawl or browser coverage. See lostCoverage for the affected paths. A new Lens error, viewport overflow or missing-link check failure appears in browserRegressions and returns 1 even without a new static finding. These are changes in failed checks per route and viewport. The exact link lists remain in each report. A changed check scope can require a fresh baseline.
+
+Resume and revision compare the newly captured file list and bytes with the parent intake when available. If the export changed, inspect it as a new mission. Fixture runs cannot be revised into authored decisions. Start a new authored mission with independently supplied values. Existing packets remain readable. The controller version check still requires new missions before reviewing or continuing packets made by an earlier implementation.
+
+MCP lists return **up to** 20 rows. Use nextOffset until it is null. For a large browser record, summaryOnly indicates that the response includes counts and screenshot digests. Open the run's report.json under coverage.rendered for the detailed URL lists. Comparison rows also include coverageLost and browserRegression. No provider access is required.

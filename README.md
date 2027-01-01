@@ -65,7 +65,7 @@ SiteProbe can report additional problems outside this table. Those reports remai
 
 ## Bring your own site
 
-Point a mission at a static export directory, not a framework project or server application. The directory may contain HTML, CSS, SVG, common images, text and XML. Scripts, inline event handlers, frames, symlinks and active HTML embeds are rejected. Hidden files and `node_modules` are not imported. Intake is capped at 120 files, 8 MB, 4,096 entries and 32 directory levels. Worker context is capped at 150 KB.
+Point a mission at a static export directory, not a framework project or server application. The directory may contain HTML, CSS, SVG, common images, text and XML. Scripts, inline event handlers, frames, symlinks and active HTML embeds are rejected. Hidden files and `node_modules` are not imported. Repair intake is capped at 120 files. Read-only inspections support 480 files. Both enforce 8 MB, 4,096 entries and 32 directory levels. Worker context is capped at 150 KB.
 
 ```json
 {
