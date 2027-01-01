@@ -236,7 +236,8 @@ def compare(old, new, earlier=None):
 
     def index(r):
         return {
-            (f["identity"], f["occurrence"]): f for f in r["findings"] + r["advisories"]
+            (f["identity"], f["occurrence"]): f
+            for f in chain(r["findings"], r["advisories"])
         }
 
     a, b, c = index(old), index(new), index(earlier) if earlier else {}

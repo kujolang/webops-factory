@@ -12,9 +12,13 @@ from observations import compare
 def checked_receipt(key):
     root = run_path(key)
     receipt = verify_packet(root)
+    check_identity(key, receipt)
+    return root, receipt
+
+
+def check_identity(key, receipt):
     if receipt["id"] != key:
         raise ValueError("Run directory and packet identity differ")
-    return root, receipt
 
 
 def verified(key):
@@ -48,14 +52,39 @@ def history(site=None):
 
 
 def report(key):
-    root = verified(key)
-    if read(root / "state.json")["status"] in ("blocked", "cancelled"):
+    receipt, result = verify_packet(run_path(key), include_report=True)
+    check_identity(key, receipt)
+    if result is None:
         raise ValueError("Cannot compare incomplete evidence")
-    return read(root / "report.json")
+    return result
+
+
+def comparison_input(key):
+    # Release bulky markup, search rows and priority lists before opening the
+    # next packet. Coverage and policy still participate in every comparison.
+    source = report(key)
+    result = {k: source[k] for k in ("siteId", "policy", "pages", "coverage")}
+    for group in ("findings", "advisories"):
+        result[group] = [
+            dict(
+                identity=f["identity"],
+                occurrence=f["occurrence"],
+                file=f["file"],
+                kind=f["kind"],
+                id=f["id"],
+                acknowledged=f.get("acknowledged"),
+            )
+            for f in source[group]
+        ]
+    return result
 
 
 def comparison(old, new, earlier=None):
-    return compare(report(old), report(new), report(earlier) if earlier else None)
+    return compare(
+        comparison_input(old),
+        comparison_input(new),
+        comparison_input(earlier) if earlier else None,
+    )
 
 
 def transition(key, action, actor, reason, expected):

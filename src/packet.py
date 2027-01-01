@@ -70,7 +70,7 @@ def binding(files):
     )
 
 
-def verify_report(root, files, state, pages, phase):
+def verify_report(root, files, state, pages, phase, *, include_report=False):
     report = read(root / ("report.json" if phase == "before" else "after.json"))
     coverage = report["coverage"]
     findings = read(root / (phase + "-findings.json"))
@@ -102,10 +102,12 @@ def verify_report(root, files, state, pages, phase):
                 != route["screens"][size]
             ):
                 raise ValueError("Screenshot drift")
-    return set(rendered), findings
+    return set(rendered), report if include_report else findings
 
 
-def verify_packet(root):
+def verify_packet(root, *, include_report=False):
+    """Optionally return the same report checked against this packet's evidence."""
+    report = None
     files = inventory(root)
     path = root / "packet.json"
     if path.stat().st_size > 4_000_000:
@@ -152,7 +154,14 @@ def verify_packet(root):
         pages = {p for p in expected if p.endswith(".html")}
         if state["counts"]["pages"] != len(pages):
             raise ValueError("Page count drift")
-        before, findings = verify_report(root, files, state, pages, "before")
+        before, payload = verify_report(
+            root, files, state, pages, "before", include_report=include_report
+        )
+        if include_report:
+            report = payload
+            findings = report["findings"]
+        else:
+            findings = payload
         if not {"index.html", *plan["journeys"]} <= before:
             raise ValueError("Missing required journey")
         if status != "observed":
@@ -215,4 +224,5 @@ def verify_packet(root):
         raise ValueError("Unknown packet outcome")
     if not required <= files.keys():
         raise ValueError("Incomplete packet")
-    return dict(id=state["id"], status=status, sha256=sha(path), files=len(files))
+    receipt = dict(id=state["id"], status=status, sha256=sha(path), files=len(files))
+    return (receipt, report) if include_report else receipt
