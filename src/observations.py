@@ -2,6 +2,7 @@
 
 from collections import defaultdict, Counter
 from datetime import date
+from itertools import chain
 import hashlib, json, re
 from urllib.parse import urlsplit, unquote
 from siteops import audit
@@ -14,7 +15,11 @@ def digest(value):
 
 
 def route(url):
-    path = unquote(urlsplit(url).path).lstrip("/")
+    return route_path(urlsplit(url).path)
+
+
+def route_path(path):
+    path = unquote(path).lstrip("/")
     return path + ("index.html" if not path or path.endswith("/") else "")
 
 
@@ -99,7 +104,7 @@ def analyze(root):
         "image_alt": "accessibility-auditor",
     }
     counts = Counter()
-    for f in findings + extra:
+    for f in chain(findings, extra):
         tag = f.get("tag") or {}
         observed = f.get("observed", tag.get("attrs", {}))
         file = f["file"]
@@ -136,6 +141,8 @@ def prioritize(report, search, site):
         start, end = map(date.fromisoformat, search["period"])
         if start > end or not search["dimensions"] or not search["completeness"]:
             raise ValueError("Invalid measurement metadata")
+        imported = set(report["pages"])
+        matched = {}
         for r in search["rows"]:
             if (
                 not start <= date.fromisoformat(r["date"]) <= end
@@ -144,18 +151,25 @@ def prioritize(report, search, site):
             ):
                 raise ValueError("Invalid measurement")
             url = r["page"]
-            page = route(url)
-            if urlsplit(url).query or urlsplit(url).fragment:
+            # Search rows often repeat a page across dates and dimensions.
+            # Only reuse successful matches within this property and snapshot.
+            if url in matched:
+                traffic[matched[url]] += r["clicks"]
+                continue
+            parsed = urlsplit(url)
+            if parsed.query or parsed.fragment:
                 ambiguous.append(url)
             elif (
                 not url.startswith(search["property"].rstrip("/") + "/")
-                or page not in report["pages"]
+                or (page := route_path(parsed.path)) not in imported
             ):
                 unmatched.append(url)
             else:
+                if len(matched) < len(imported):
+                    matched[url] = page
                 traffic[page] += r["clicks"]
     queue = []
-    for f in report["findings"] + report["advisories"]:
+    for f in chain(report["findings"], report["advisories"]):
         queue.append(
             dict(
                 id=f["id"],
@@ -171,9 +185,8 @@ def prioritize(report, search, site):
                 clicks=traffic.get(f["file"]),
             )
         )
-    report["priority"] = sorted(
-        queue, key=lambda r: (r["tier"], -(r["clicks"] or 0), r["file"])
-    )
+    queue.sort(key=lambda r: (r["tier"], -(r["clicks"] or 0), r["file"]))
+    report["priority"] = queue
     report["search"] = dict(
         unmatched=unmatched,
         ambiguous=ambiguous,

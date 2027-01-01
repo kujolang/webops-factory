@@ -14,10 +14,18 @@ EXTENSIONS={'.html','.css','.svg','.png','.jpg','.jpeg','.webp','.ico','.txt','.
 
 def write(path,value):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
-    text=value if isinstance(value,str) else json.dumps(value,indent=2,ensure_ascii=False)+'\n'
     fd,tmp=tempfile.mkstemp(dir=path.parent)
     try:
-        with os.fdopen(fd,'w') as f:f.write(text)
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            if isinstance(value, str):
+                f.write(value)
+            else:
+                # Preserve exact pretty-printed receipts without building a
+                # second full copy of the report (or a list of all tokens).
+                tokens = json.JSONEncoder(indent=2, ensure_ascii=False).iterencode(value)
+                while chunk := ''.join(islice(tokens, 2048)):
+                    f.write(chunk)
+                f.write('\n')
         os.replace(tmp,path)
     finally:
         if Path(tmp).exists():Path(tmp).unlink()
