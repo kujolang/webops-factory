@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import factory, mission
-from siteops import read, write
+from siteops import write
 
 
 class LifecycleTests(unittest.TestCase):
