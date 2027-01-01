@@ -137,6 +137,15 @@ def check_routes(run, site, label, targets):
     out = run / "evidence" / label
     results = {}
     with core.Server(site) as origin:
+        scan = core.command(
+            ["node", core.ROOT / "scripts/journeys.mjs", origin, *sorted(targets)],
+            core.ROOT,
+            out / ("journeys-" + digest(sorted(targets))[:12] + ".json"),
+            240,
+        )
+        if scan.returncode:
+            raise ValueError("Journey check unavailable")
+        journeys = json.loads(scan.stdout)
         for name in sorted(targets):
             if name == "index.html":
                 folder = out / "lens"
@@ -168,6 +177,12 @@ def check_routes(run, site, label, targets):
             results[name] = dict(
                 path=folder.relative_to(run).as_posix(),
                 exit=code,
+                journey=journeys[name],
+                skippedLinks=[
+                    a["skipped_reason"]
+                    for a in read(folder / "links.json")
+                    if not a["checked"] and a["skipped_reason"] != "duplicate_url"
+                ],
                 overflow=[
                     d["viewport"]
                     for d in dom
@@ -215,7 +230,7 @@ def observe(run, site, label, r, targets):
     r["recommendations"] = [
         dict(page=route(a["url"]), action="Review incoming links")
         for a in r["graph"]["candidates"]
-        if route(a["url"]) != "index.html"
+        if route(a["url"]) in set(r["pages"]) - {"index.html"}
     ]
     write(run / ("report.json" if label == "before" else "after.json"), r)
 
@@ -431,7 +446,9 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                 )
                 observe(run, candidate, "after", after, targets)
                 if after["findings"] or any(
-                    v["exit"] or v["overflow"]
+                    v["exit"]
+                    or v["overflow"]
+                    or any(j["missing"] for j in v["journey"].values())
                     for v in after["coverage"]["rendered"].values()
                 ):
                     raise ValueError("Unresolved repairs or browser errors")

@@ -93,7 +93,9 @@ def main():
     new = run("weekly", "inspect", "examples/next.json")
     change = invoke("compare", old, new, "--ci", code=1)
     assert {"new", "resolved"} <= change["changes"].keys()
-    assert ops.report(new)["coverage"]["rendered"]["fr/index.html"]["exit"] == 1
+    route = ops.report(new)["coverage"]["rendered"]["fr/index.html"]
+    assert all(route["journey"][v]["missing"] for v in ("desktop", "mobile"))
+    assert route["skippedLinks"]
     assert reader.call("compare", dict(old=old, new=new))["items"][0]["quiet"] == False
     owner = run(
         "owner",

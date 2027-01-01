@@ -243,7 +243,9 @@ def main(a):
                 return 2
             if {"new", "regressed"} & result["changes"].keys():
                 return 1
-        if isinstance(result, dict) and result.get("status") in (
+        if a.command in ("inspect", "propose", "resume", "revise") and result.get(
+            "status"
+        ) in (
             "blocked",
             "cancelled",
         ):
