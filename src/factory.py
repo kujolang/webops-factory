@@ -72,21 +72,33 @@ class Preview(LocalFiles):
 
 class Server:
     def __init__(self,root):self.server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Preview,directory=str(root)))
-    def __enter__(self):threading.Thread(target=self.server.serve_forever,daemon=True).start();return 'http://127.0.0.1:'+str(self.server.server_port)
-    def __exit__(self,*args):self.server.shutdown();self.server.server_close()
+    def __enter__(self):
+        # The default half-second shutdown poll dominates short preview sessions.
+        self.thread = threading.Thread(target=self.server.serve_forever,
+                                       kwargs={'poll_interval': 0.05}, daemon=True)
+        self.thread.start()
+        return 'http://127.0.0.1:'+str(self.server.server_port)
+
+    def __exit__(self,*args):
+        self.server.shutdown()
+        self.thread.join()
+        self.server.server_close()
 
 def command(args,cwd,log,timeout=180):
     started=time.monotonic();p=bounded(args,cwd=cwd,env={k:os.environ[k] for k in ('HOME','PATH','TMPDIR','LANG','PLAYWRIGHT_BROWSERS_PATH') if k in os.environ}|{'KUJO_BIN':str(KUJO)},timeout=timeout)
     write(log,{'command':[str(x) for x in args],'exitCode':p.returncode,'durationSeconds':round(time.monotonic()-started,3),'stdout':p.stdout[-60000:],'stderr':p.stderr[-12000:]})
     return p
 
-def evidence(run,site,label):
+def evidence(run,site,label,checkpoint=None):
     out=run/'evidence'/label;out.mkdir(parents=True)
     with Server(site) as url:
+        if checkpoint:checkpoint()
         p=command([DEPS/'siteprobe/siteprobe','crawl',url,'--out',out/'siteprobe','--allow-private-network','--max-pages','30','--max-depth','3','--max-output-bytes','10485760','--json'],DEPS/'siteprobe',out/'siteprobe-command.json')
         if p.returncode:raise ValueError('SiteProbe failed; inspect evidence receipt')
+        if checkpoint:checkpoint()
         p=command([DEPS/'siteprobe/siteprobe','verify',out/'siteprobe'],DEPS/'siteprobe',out/'siteprobe-verify.json')
         if p.returncode:raise ValueError('SiteProbe artifact verification failed')
+        if checkpoint:checkpoint()
         p=command([DEPS/'lens/lens','check',url,'--out',out/'lens','--check-links','--accessibility','--fail-on','error','--json'],DEPS/'lens',out/'lens-command.json',240)
         if p.returncode not in (0,1) or not (out/'lens/lens-report.json').exists():raise ValueError('Lens browser check failed; inspect evidence receipt')
     return {'siteprobe':'evidence/'+label+'/siteprobe','lens':'evidence/'+label+'/lens','lensExitCode':p.returncode}

@@ -158,9 +158,10 @@ def report(site, p, search):
     return r
 
 
-def check_routes(run, site, label, targets):
+def check_routes(run, site, label, targets, checkpoint):
     out = run / "evidence" / label
     results = {}
+    checkpoint()
     with core.Server(site) as origin:
         scan = core.command(
             ["node", core.ROOT / "scripts/journeys.mjs", origin, *sorted(targets)],
@@ -172,6 +173,7 @@ def check_routes(run, site, label, targets):
             raise ValueError("Journey check unavailable")
         journeys = json.loads(scan.stdout)
         for name in sorted(targets):
+            checkpoint()
             if name == "index.html":
                 folder = out / "lens"
                 code = read(out / "lens-command.json")["exitCode"]
@@ -223,8 +225,8 @@ def check_routes(run, site, label, targets):
     return results
 
 
-def observe(run, site, label, r, targets):
-    core.evidence(run, site, label)
+def observe(run, site, label, r, targets, checkpoint):
+    core.evidence(run, site, label, checkpoint)
     out = run / "evidence" / label
     pages = [
         json.loads(line)
@@ -237,13 +239,14 @@ def observe(run, site, label, r, targets):
         notCrawled=sorted(set(r["pages"]) - crawl),
         maxDepth=3,
         maxPages=30,
-        rendered=check_routes(run, site, label, targets),
+        rendered=check_routes(run, site, label, targets, checkpoint),
     )
     graph = out / "graph"
     for cmd in (
         ["build", "--siteprobe", out / "siteprobe", "--out", graph],
         ["orphans", graph],
     ):
+        checkpoint()
         result = core.command(
             [core.DEPS / "contentgraph/contentgraph", *cmd],
             core.DEPS / "contentgraph",
@@ -488,7 +491,8 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                 targets.update(f["file"] for f in findings)
             if targets - set(r["pages"]):
                 raise ValueError("Missing required HTML route")
-            observe(run, site, "before", r, targets)
+            save()
+            observe(run, site, "before", r, targets, check)
             if p["mode"] == "inspect":
                 state["status"] = "observed"
                 state["stage"] = 2
@@ -516,6 +520,7 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                             site,
                             "before",
                             targets - set(r["coverage"]["rendered"]),
+                            check,
                         )
                     )
                     write(
@@ -529,7 +534,8 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
                     after=len(after["findings"]),
                     repaired=len(findings) - len(after["findings"]),
                 )
-                observe(run, candidate, "after", after, targets)
+                save()
+                observe(run, candidate, "after", after, targets, check)
                 after["visualChanges"] = {
                     name: [
                         v
