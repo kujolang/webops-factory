@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "build": "b56099a5746ca0147ed61b0570b4e8937270dfdf3474a9e730b50e2bf1791648",
+  "build": "595b3d773314dff25bb2728c8257a60c020a30971327b7956d7fd6f70667d7b4",
   "results": {
     "W01": {
       "expected": "Legacy Studio, recorded v1 import, package verification and existing tests pass.",
       "owner": "Factory maintainer",
       "command": "npm run verify && npm run demo",
       "fixture": "v1 Studio",
-      "result": "54 tests and original package passed",
+      "result": "58 tests and original package passed",
       "limitation": "Legacy path",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W02": {
@@ -30,8 +30,8 @@
       "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e",
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72",
         "docs/capabilities.json": "6cae820a0c28fdf4777e74c5d759c037723a160b1bc44e54573ce7f6ef8db5a0"
       }
     },
@@ -44,11 +44,11 @@
       "limitation": "Local source required",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W04": {
@@ -60,11 +60,11 @@
       "limitation": "Warm caches, macOS",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W05": {
@@ -76,11 +76,11 @@
       "limitation": "Static supported HTML",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W06": {
@@ -92,11 +92,11 @@
       "limitation": "Public sample exports",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W07": {
@@ -108,11 +108,11 @@
       "limitation": "30-page and depth-three crawl cap",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W08": {
@@ -124,11 +124,11 @@
       "limitation": "No automatic move reconciliation",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W09": {
@@ -140,11 +140,11 @@
       "limitation": "Synthetic import only",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W10": {
@@ -156,11 +156,11 @@
       "limitation": "Static links and first focus only",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W11": {
@@ -175,8 +175,8 @@
       "revision": "0c3200001b62072a640838c57b5fab8aa68d2470",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W12": {
@@ -188,11 +188,11 @@
       "limitation": "Simulated decisions only",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W13": {
@@ -204,11 +204,11 @@
       "limitation": "Offline restarts repeat checks",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W14": {
@@ -220,11 +220,11 @@
       "limitation": "Local trust, unsigned receipts",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W15": {
@@ -236,11 +236,11 @@
       "limitation": "Local stdio and browser checks",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W16": {
@@ -255,8 +255,8 @@
       "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
       "platform": "macOS x86_64 / Ubuntu CI",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e"
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72"
       }
     },
     "W17": {
@@ -271,8 +271,8 @@
       "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e",
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72",
         "docs/baseline.json": "b728044ec737ae962f64205a0c61daefa7b351a6f790725449b6e5d20c8d2692",
         "docs/optimized.json": "4a80876e28cd6109ce9be63f250d9d63903d0539750fdc76a41853d89df45905"
       }
@@ -286,13 +286,13 @@
       "limitation": "Needs manual evidence review for promotion",
       "next": "Recheck after affected changes",
       "status": "passed",
-      "revision": "523eabf9d988a4fb1db76aa9c6fc5060a058141d",
+      "revision": "e414c331c85f8a372c7d6f0e036cda1572d582bc",
       "platform": "macOS x86_64",
       "evidence": {
-        "docs/QUALIFICATION.md": "e66a96b8407c36c0ade4932efc9af610fe27aaedd6146433a46b8c7d129abd73",
-        "docs/qualification-runs.json": "8af2cea2ed3612768f4479580be7b54244d85d774e506d1301a69ceaed2da41e",
+        "docs/QUALIFICATION.md": "7b75dedce46fd40f33604e4d7c61b355d754437499c977bbcfa6d566bafbd0a3",
+        "docs/qualification-runs.json": "b714acef5c6c68b284600f6172e09c82553f2f96252eceb524a72a597619ce72",
         "docs/OPERATOR.md": "2116473fe7b6fda1c95bcacd28970062d5bce51de4d220315a658192fe653dee",
-        "docs/audits/repository-hardening.md": "d17d1dcb53317b0408f6d80e115dca0eb2fa27a976889744947fd06789de1bb9",
+        "docs/audits/repository-hardening.md": "36d16918e28f8825cddef61a80da59ec483d5dd924843d75ddb7a105e9d30f03",
         "README.md": "f1be31dc8f71d26de42cacaa04b863e285562ce476427fa2357bcb3eb77a11bc"
       }
     }

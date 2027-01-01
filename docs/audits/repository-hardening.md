@@ -92,3 +92,29 @@ From the same repository root run python3 scripts/benchmark-lifecycle.py CHECKOU
 Packet verification medians were 22.84 and 23.75 ms with overlapping ranges of 20.29–29.82 and 22.24–27.15 ms. A repeat measured 25.15 ms. No speedup established for verification with extra consistency checks. The digest stayed 995a123bd5bea80a8db0ed82c9ad08b67d063d8a20d73df05cbe16d2b2365cd9.
 
 npm run verify passed 54 tests, the legacy demo and 24 Markdown link checks. Python compileall and targeted Ruff F checks passed. scripts/qualify.py and scripts/verify-evidence.py passed eight offline outcomes and CLI/MCP comparisons. Recovery and decision simulation passed. npm run verify:floor and node tests/floor-history.mjs passed separately. scripts/live_receipt.py rechecked the retained Studio receipt offline. No new provider call, owner decision or publication. See the acceptance index for historical platform and live evidence.
+
+## Performance follow-up · 2026-12-31 Detroit
+
+Fix mode on webops-factory main from c870054d38811689dca26ad28145a2a9a47ae851 through e414c331c85f8a372c7d6f0e036cda1572d582bc. Scope was local performance. The starting npm run verify passed 54 tests.
+
+| ID | Priority | Area | Finding and evidence | Action | Status |
+|---|---|---|---|---|---|
+| P1a | P1 | Browser time | The earlier owner inspection spent 3.30, 3.08 and 3.18 seconds on three serial Lens checks. SiteProbe crawl and verification took 0.21 seconds combined. | Share a preview, reuse common Lens and crawl commands, execute browser tools in pairs. | Fixed, high confidence on Studio |
+| P1b | P1 | Polling | Each of 200 state reads resolved the same parent paths again. | Use descriptor-relative reads under one directory per poll. Read current bytes without caching. | Fixed, high confidence on local disk |
+
+### Scope and tradeoffs · phases 0–16
+
+0–2 reviewed the operator workflow, prior receipts, baseline and duplicated Lens arguments. 3–6 measured observation time and the history path used by the floor, CLI and MCP. Each observation now allows two browser commands at once. Peak CPU and memory may rise and were not measured. Existing byte limits apply per command. No additional calls, retries, handoff content, MCP schemas or command output were introduced. No token savings claimed.
+
+7–10 reviewed errors, cancellation, local file handling, ordering and compatibility. Each pair finishes before the next dispatch. On error the controller waits for the sibling before closing the server. A tool already running may complete after cancellation. Separate receipts and deterministic route order remain. The history reader retains the POSIX platform requirement and closes descriptors on exit. 11–16 reviewed dependencies, tests, CI, operator documentation, skill entry points and redundant work. No new dependency, external repository change, provider change or repair expansion. The legacy runner keeps sequential commands. Existing packet revision rules still apply.
+
+### Matched samples · phases 17–18
+
+On macOS x86_64 with Python 3.10, run each command from the installed repository root with CHECKOUT pointing first to the baseline source and then to the current source. Both use the same installed tools and fixture. Exclude the first iteration in each process. No timing threshold is imposed on shared CI runners.
+
+- python3 scripts/benchmark-routes.py CHECKOUT measures mission.observe on the three Studio pages, including crawl verification, desktop and mobile Lens evidence, journey checks and graph construction. Warm times were 12.006, 10.405 and 11.444 seconds before and 7.269, 7.717 and 7.049 after. Median fell 36.5% from 11.444 to 7.269 seconds. All eight reports including screenshot hashes matched at 7a62f8679b9f9eab3049a9948076597f063cb2ed298ffe60071dfd9b0350e643 after normalizing ephemeral ports and omitting port-dependent graph node IDs. An earlier exploratory digest included these IDs and varied between launches. This measures one observation, excluding model time, repairs and packaging.
+- python3 scripts/history-benchmark.py CHECKOUT measures 200 retained states. Warm reads were 85.186, 82.406, 88.046, 80.162 and 85.116 ms before and 22.080, 26.171, 21.145, 23.926 and 22.222 ms after. Median fell 73.9% from 85.116 to 22.222 ms. Both outputs hashed to d956f6970ba6da841b296df800ad858912c00e8cfd9baa691316dc2d683450b0. Network and DOM time are outside this measurement.
+
+npm run verify passed 58 tests, the original package and 24 Markdown link checks. New tests exercise overlapping work, ordered results, failure and cancellation boundaries, updated history, links and size limits. python3 -m compileall -q src and ruff check --select F src/mission.py src/factory.py tests/test_lifecycle.py scripts/benchmark-routes.py passed.
+
+python3 scripts/qualify.py, python3 scripts/verify-evidence.py, npm run verify:floor and node tests/floor-history.mjs passed on the eight refreshed offline cases and retained floor evidence. python3 scripts/live_receipt.py PACKET_DIRECTORY matched the original W11 receipt offline. No new provider calls or owner decisions.
