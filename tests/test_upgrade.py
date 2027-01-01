@@ -65,3 +65,33 @@ class Upgrade(unittest.TestCase):
         self.page.unlink()
         with self.assertRaises(ValueError):
             packet.verify_packet(self.root)
+
+
+class Limits(unittest.TestCase):
+    def test_command_limits(self):
+        from process import bounded
+
+        with self.assertRaises(ValueError):
+            bounded([sys.executable, "-c", 'print("a"*256)'], cap=50)
+        with self.assertRaises(TimeoutError):
+            bounded([sys.executable, "-c", "import time;time.sleep(2)"], timeout=0.1)
+
+    def test_owner_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "snapshot"
+            manifest = siteops.intake(mission.core.ROOT / "examples/docs", site)
+            values = read(mission.core.ROOT / "examples/owner.json")
+            self.assertEqual(observations.digest(manifest), values["snapshot"])
+            apply(site, audit(site), values["edits"])
+            self.assertEqual(audit(site), [])
+
+    def test_search(self):
+        r = observations.analyze(mission.core.ROOT / "examples/docs")
+        s = read(mission.core.ROOT / "examples/search.json")
+        observations.prioritize(r, s, "field-guide")
+        self.assertEqual(r["priority"][0]["kind"], "image_alt")
+        self.assertEqual(r["priority"][0]["clicks"], 12)
+        self.assertEqual(len(r["search"]["ambiguous"]), 1)
+        self.assertEqual(len(r["search"]["unmatched"]), 1)
+        with self.assertRaises(ValueError):
+            observations.prioritize(r, s, "wrong")

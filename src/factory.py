@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from process import bounded
 from siteops import write,read,sha,fingerprint,confined,intake,audit,apply
 RUN_ID=re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}")
 ROOT=Path(__file__).resolve().parents[1];RUNTIME=ROOT/'.runtime';DEPS=RUNTIME/'deps';RUNS=RUNTIME/'runs';KUJO=DEPS/'kujo/target/release/kujo'
@@ -75,7 +76,7 @@ class Server:
     def __exit__(self,*args):self.server.shutdown();self.server.server_close()
 
 def command(args,cwd,log,timeout=180):
-    started=time.monotonic();p=subprocess.run([str(x) for x in args],cwd=cwd,env={**os.environ,'KUJO_BIN':str(KUJO)},capture_output=True,text=True,timeout=timeout)
+    started=time.monotonic();p=bounded(args,cwd=cwd,env={k:os.environ[k] for k in ('HOME','PATH','TMPDIR','LANG','PLAYWRIGHT_BROWSERS_PATH') if k in os.environ}|{'KUJO_BIN':str(KUJO)},timeout=timeout)
     write(log,{'command':[str(x) for x in args],'exitCode':p.returncode,'durationSeconds':round(time.monotonic()-started,3),'stdout':p.stdout[-60000:],'stderr':p.stderr[-12000:]})
     return p
 
@@ -93,14 +94,14 @@ def evidence(run,site,label):
 def propose(run,key,role,task,data,schema,fixture=False):
     request={'role':role,'task':task,'data':data,'schema':schema};write(run/'requests'/f'{key}.json',request)
     encoded=json.dumps(request)
-    if len(encoded)>150000:raise ValueError('Worker context exceeds 150 KB limit')
+    if len(encoded.encode())>150000:raise ValueError('Worker context exceeds 150 KB limit')
     if fixture:
         if schema==REVIEW:proposal={'verdict':'pass','findings':[]}
         else:
             values=read(run/'mission.json').get('fixtureValues',{});proposal={'edits':[{'findingId':f['id'],'value':values[f['file']+':'+f['kind']],'reason':'Explicit fixture repair for offline testing.'} for f in data['findings']]}
         response={'proposal':proposal,'provider':'fixture','role':role,'usage':[]}
     else:
-        p=subprocess.run(['node',str(ROOT/'scripts/propose.mjs')],input=encoded,text=True,capture_output=True,timeout=510)
+        p=bounded(['node',ROOT/'scripts/propose.mjs'],payload=encoded,timeout=510)
         if p.returncode:raise ValueError('Live worker failed; check login and model access')
         response=json.loads(p.stdout);proposal=response['proposal']
     write(run/'proposals'/f'{key}.json',response);return proposal
@@ -232,7 +233,7 @@ def recent_runs():
             record=json.loads(payload)
         except (OSError,ValueError):
             continue
-        if isinstance(record,dict) and record.get('id')==name and isinstance(record.get('title'),str) and isinstance(record.get('counts'),dict) and record.get('status') in ('running','blocked','approval_required'):
+        if isinstance(record,dict) and record.get('id')==name and isinstance(record.get('title'),str) and isinstance(record.get('counts'),dict) and record.get('status') in ('running','blocked','approval_required','cancelled','observed','pending_review','revise','accepted','rejected'):
             records.append(record)
     return records
 
@@ -276,12 +277,16 @@ def doctor():
     print(json.dumps({'ok':p.returncode==0,'runtime':p.stdout.strip(),'providerAuthenticated':(RUNTIME/'provider/auth.json').exists()}));return 0 if p.returncode==0 else 1
 
 def main():
-    p=argparse.ArgumentParser();sub=p.add_subparsers(dest='command',required=True);sub.add_parser('doctor');sub.add_parser('import-example');s=sub.add_parser('serve');s.add_argument('--port',type=int,default=4383);s=sub.add_parser('run');s.add_argument('mission');mode=s.add_mutually_exclusive_group(required=True);mode.add_argument('--live',action='store_true');mode.add_argument('--fixture',action='store_true');s=sub.add_parser('verify');s.add_argument('run');args=p.parse_args()
+    p=argparse.ArgumentParser();sub=p.add_subparsers(dest='command',required=True);sub.add_parser('doctor');sub.add_parser('import-example');s=sub.add_parser('serve');s.add_argument('--port',type=int,default=4383);s=sub.add_parser('run');s.add_argument('mission');mode=s.add_mutually_exclusive_group(required=True);mode.add_argument('--live',action='store_true');mode.add_argument('--fixture',action='store_true');s=sub.add_parser('verify');s.add_argument('run');from operator_cli import commands,main as operate
+    commands(sub)
+    args=p.parse_args()
+    if args.command not in ('doctor','import-example','run','verify','serve'):return operate(args)
     if args.command=='doctor':return doctor()
     if args.command=='import-example':return import_example()
     if args.command=='run':return execute(args.mission,args.fixture)
     if args.command=='verify':print(json.dumps(verify(confined(RUNS,args.run)),indent=2));return 0
     print('Factory floor: http://127.0.0.1:'+str(args.port),flush=True);ThreadingHTTPServer(('127.0.0.1',args.port),Floor).serve_forever()
 if __name__=='__main__':
+    sys.modules['factory']=sys.modules[__name__]
     try:sys.exit(main())
     except (ValueError,OSError) as e:print(str(e),file=sys.stderr);sys.exit(1)

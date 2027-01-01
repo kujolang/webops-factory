@@ -294,6 +294,17 @@ class Cancelled(Exception):
 
 def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
     with lock(p["siteId"]):
+        if parent:
+            parent_root = run_path(parent)
+            previous = verify_packet(parent_root)
+            marker = core.RUNTIME / "locks" / (parent + ".next")
+            if marker.exists():
+                raise ValueError("Parent already superseded")
+            if values and values.get("snapshot") != digest(
+                read(parent_root / "intake.json")
+            ):
+                raise ValueError("Stale revision")
+
         run = run_path(identify())
         run.mkdir(mode=0o700, parents=True)
         state = dict(
@@ -308,6 +319,7 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
             providerCalls=0,
             costUSD=None if p["mode"] == "live" else 0,
             parent=parent,
+            parentDigest=previous["sha256"] if parent else None,
             revision=revision,
             attempt=attempt,
         )
@@ -475,6 +487,7 @@ def execute(p, values=None, search=None, parent=None, revision=0, attempt=1):
         state["durationSeconds"] = round(time.monotonic() - start, 3)
         save()
         seal(run)
-        return dict(
-            **verify_packet(run), counts=state["counts"], error=state.get("error")
-        )
+        result = verify_packet(run)
+        if parent and state["status"] not in ("blocked", "cancelled"):
+            write(marker, run.name)
+        return dict(**result, counts=state["counts"], error=state.get("error"))
