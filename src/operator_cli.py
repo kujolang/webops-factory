@@ -305,9 +305,16 @@ def main(a):
         result = dispatch(a)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         if a.command == "compare" and a.ci:
-            if result["policyChanged"] or "unobserved" in result["changes"]:
+            if (
+                result["lostCoverage"]
+                or result["policyChanged"]
+                or "unobserved" in result["changes"]
+            ):
                 return 2
-            if {"new", "regressed"} & result["changes"].keys():
+            if (
+                result["browserRegressions"]
+                or {"new", "regressed"} & result["changes"].keys()
+            ):
                 return 1
         if a.command in ("inspect", "propose", "resume", "revise") and result.get(
             "status"

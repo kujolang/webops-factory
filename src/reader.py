@@ -12,6 +12,31 @@ FIELDS = {
 }
 
 
+def browser_summary(route):
+    # Keep small existing responses intact. Large URL lists stay in the verified report.
+    if route is None or len(json.dumps(route)) <= 2048:
+        return route
+    return dict(
+        path=route["path"],
+        exit=route["exit"],
+        overflow=route["overflow"],
+        screens=route["screens"],
+        summaryOnly=True,
+        report="report.json",
+        skippedLinkCount=len(route.get("skippedLinks", [])),
+        journey={
+            size: dict(
+                missingCount=len(v["missing"]),
+                skippedCount=len(v["skipped"]),
+                focus=v["focus"],
+                links=v["links"],
+                unnamed=v["unnamed"],
+            )
+            for size, v in route.get("journey", {}).items()
+        },
+    )
+
+
 def call(name, args):
     if name not in FIELDS or set(args) - set(FIELDS[name]) - {"offset"}:
         raise ValueError("Unknown tool or fields")
@@ -25,9 +50,18 @@ def call(name, args):
         ]
     elif name == "compare":
         result = ops.comparison(args["old"], args["new"])
-        rows = [dict(policyChanged=result["policyChanged"], quiet=result["quiet"])] + [
+        rows = [dict(policyChanged=result["policyChanged"], quiet=result["quiet"])]
+        rows.extend(
+            dict(change="coverageLost", scope=k, file=n)
+            for k, v in result["lostCoverage"].items()
+            for n in v
+        )
+        rows.extend(
+            dict(change="browserRegression", **f) for f in result["browserRegressions"]
+        )
+        rows.extend(
             dict(change=k, **f) for k, v in result["changes"].items() for f in v
-        ]
+        )
     elif name == "status":
         state = ops.summary(args["run"])
         return {
@@ -48,14 +82,28 @@ def call(name, args):
             rows = report["priority"]
         else:
             c = report["coverage"]
-            rows = [
-                dict(page=n, crawled=n in c["crawled"], browser=c["rendered"].get(n))
-                for n in c["imported"]
-            ]
+            crawled = set(c["crawled"])
+            rows = c["imported"]
+    items = []
+    size = 0
+    for row in rows[offset : offset + 20]:
+        if name == "evidence":
+            row = dict(
+                page=row,
+                crawled=row in crawled,
+                browser=browser_summary(c["rendered"].get(row)),
+            )
+        # MCP wraps a JSON string in another JSON object. Budget the escaped text.
+        length = len(json.dumps(json.dumps(row))) + 2
+        if size + length > 60000:
+            if not items:
+                raise ValueError("Single row exceeds MCP limit")
+            break
+        size += length
+        items.append(row)
+    end = offset + len(items)
     return dict(
-        total=len(rows),
-        items=rows[offset : offset + 20],
-        nextOffset=offset + 20 if len(rows) > offset + 20 else None,
+        total=len(rows), items=items, nextOffset=end if end < len(rows) else None
     )
 
 

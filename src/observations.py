@@ -181,6 +181,40 @@ def prioritize(report, search, site):
     )
 
 
+def coverage_delta(old, new):
+    """Compare evidence on common routes without comparing ephemeral preview URLs."""
+    before, after = (r.get("coverage", {}) for r in (old, new))
+    prior = set(old["pages"])
+    current = set(new["pages"])
+    missing = prior - current
+    lost = {
+        "imported": sorted(missing),
+        "crawled": sorted(
+            (set(before.get("crawled", [])) & prior & current)
+            - set(after.get("crawled", []))
+        ),
+        "rendered": sorted(
+            (set(before.get("rendered", {})) & current) - set(after.get("rendered", {}))
+        ),
+    }
+
+    def failures(route):
+        result = {"lens"} if route["exit"] else set()
+        result.update("overflow:" + v for v in route["overflow"])
+        for size, check in route.get("journey", {}).items():
+            if check["missing"]:
+                result.add("links:" + size)
+        return result
+
+    regressions = []
+    for name, route in sorted(after.get("rendered", {}).items()):
+        previous = before.get("rendered", {}).get(name)
+        added = failures(route) - (failures(previous) if previous else set())
+        if added:
+            regressions.append(dict(file=name, checks=sorted(added)))
+    return {k: v for k, v in lost.items() if v}, regressions
+
+
 def compare(old, new, earlier=None):
     if old["siteId"] != new["siteId"] or (
         earlier and earlier["siteId"] != new["siteId"]
@@ -194,7 +228,11 @@ def compare(old, new, earlier=None):
 
     a, b, c = index(old), index(new), index(earlier) if earlier else {}
     changes = defaultdict(list)
-    policy = old["policy"] != new["policy"]
+    policy = old["policy"] != new["policy"] or (
+        earlier is not None and earlier["policy"] != old["policy"]
+    )
+    lost, regressions = coverage_delta(old, new)
+    current = set(new["pages"])
     for key in sorted(a.keys() | b.keys()):
         f = b.get(key, a.get(key))
         if key in b and f.get("acknowledged"):
@@ -203,7 +241,7 @@ def compare(old, new, earlier=None):
             status = "regressed" if a[key].get("acknowledged") else "persistent"
         elif key in b:
             status = "regressed" if key in c else "new"
-        elif f["file"] not in new["pages"] or policy:
+        elif f["file"] not in current or policy:
             status = "unobserved"
         else:
             status = "resolved"
@@ -212,7 +250,12 @@ def compare(old, new, earlier=None):
         )
     return dict(
         followUp=[f for k in ("new", "regressed") for f in changes.get(k, [])],
+        lostCoverage=lost,
+        browserRegressions=regressions,
         policyChanged=policy,
         changes=dict(changes),
-        quiet=not policy and not (changes.keys() - {"persistent", "acknowledged"}),
+        quiet=not lost
+        and not regressions
+        and not policy
+        and not (changes.keys() - {"persistent", "acknowledged"}),
     )
