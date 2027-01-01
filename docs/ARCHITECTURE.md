@@ -29,3 +29,5 @@ Static observations keep the current page's audit tags, including arbitrary elem
 JSON receipts are written to a temporary file in batches of up to 2,048 encoder tokens. A single string may exceed the size of a typical batch. The completed file replaces the previous receipt atomically. Raw text and JSON formatting retain their existing byte conventions.
 
 SearchBridge prioritization builds a page set once per report. It remembers successful URL matches only during that call, up to the number of imported pages. Each measurement still undergoes date and click validation. Ambiguous and unmatched rows retain their original order and multiplicity.
+
+A report reader uses the report decoded during packet verification. Each request still verifies the complete packet and local run identity. Comparison keeps the fields needed for coverage, policy, finding identities, acknowledgments and recurrence before loading the next snapshot. The MCP reader counts comparison groups and copies only rows intersecting the requested window. Each page still recomputes the comparison from current evidence. No report cache survives a request.

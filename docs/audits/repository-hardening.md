@@ -179,3 +179,29 @@ From the installed repository root, run python3 scripts/benchmark-memory.py CHEC
 npm run verify passed 66 tests, the legacy package and 24 Markdown link checks. python3 -m compileall -q src and ruff check --select F src/observations.py src/siteops.py scripts/benchmark-memory.py tests/test_report_costs.py passed.
 
 python3 scripts/qualify.py, python3 scripts/verify-evidence.py, npm run verify:floor and node tests/floor-history.mjs passed. All eight offline outcomes, recovery and simulated decisions were refreshed with default workers. python3 scripts/live_receipt.py PACKET_DIRECTORY matched retained W11 evidence offline. No new provider calls or owner decisions.
+
+## Verified comparison and pagination · 2026-12-31 Detroit
+
+Fix mode on webops-factory main from 5bb8c50ee767bda7974c2e17015eec80c401b11b through d51267cdbcb647f23085fb4744e1060aaea04f8e. Scope was repeated reads and memory during comparisons. The baseline npm run verify passed 66 tests.
+
+| ID | Priority | Area | Finding and evidence | Action | Status |
+|---|---|---|---|---|---|
+| C1 | P1 | Packet comparison | The reader reopened state and report JSON after verification and held full reports across snapshots, including tag markup and priority lists. | Return the verified report to requesting readers. Retain only comparison fields between loads and iterate findings and advisories without concatenation. | Fixed, high confidence on three snapshots |
+| C2 | P1 | MCP | The response builder copied all 50,000 changes before slicing a 20-row page. | Count groups and copy intersecting slices only. Retain the escaped byte budget. | Fixed, high confidence on late pages |
+
+### Scope and limits · phases 0–16
+
+0–2 traced CLI and MCP reads, established the test baseline and confirmed duplicate decoding. 3–6 measured elapsed time and peak memory separately for a verified comparison and its pagination step. The full comparison still scales with change count. Each request still checks all packet bytes and recalculates the comparison. No registration, model context, provider execution, retry or token budget change.
+
+7–10 reviewed ordering, error handling, integrity checks and compatibility. Ordinary verifier calls still return a receipt. A report is returned only after packet verification succeeds. Local identity checks and blocked or cancelled status refusal remain. Tests cover fresh reads after drift, inconsistent re-sealed counts, acknowledgments, recurrence, coverage groups, late pages and byte-limited continuation. 11–16 covered CI discovery, dependency pins, documentation, skill behavior and unused copies. No additional dependency, schema change, repair change or cross-repository work. No machine-specific timing gate.
+
+### Matched measurements · phases 17–18
+
+Run the following scripts from the installed repository root with CHECKOUT pointing to each revision's source tree. Measurements used macOS x86_64 and Python 3.10. Both scripts discard the first timing sample.
+
+- python3 scripts/benchmark-comparison.py CHECKOUT prepares three sealed synthetic inspections with 5,000 findings each, then runs verification and comparison in fresh processes. Warm times were 0.532, 0.526 and 0.576 seconds before and 0.362, 0.424 and 0.751 seconds after. Median fell 20.3% from 532 to 424 ms. An earlier exploratory pair measured 1.650 and 0.837 seconds. Timing varied substantially with machine load. Warm process peak RSS readings were 78.707, 79.152 and 79.215 MiB before and 58.590, 58.688 and 59.785 MiB after. Median fell 25.9% from 79.152 to 58.688 MiB. The comparison digest stayed 5184bf181a3011968c2b4099a5fd1978da1332b497520d509389e32809ce29bf. Synthetic browser artifacts exercise packet structure only.
+- python3 scripts/benchmark-pagination.py CHECKOUT measures the MCP response builder at offset 49,980 over a precomputed 50,000-change result. Median of five warm calls fell from 27.869 to 0.114 ms. A separate tracemalloc sample showed peak Python allocations during that call falling from 12,034,057 to 6,845 bytes. This excludes input construction, packet verification, comparison and transport. The page digest stayed abedaae8c63f7e9a97b43aed1b2beddc1790b0c2178117b8155b7edfdd581870.
+
+npm run verify passed 70 tests, the legacy package and 24 Markdown link checks. python3 -m compileall -q src and ruff check --select F src/observations.py src/operator_cli.py src/packet.py src/reader.py tests/test_comparison_costs.py scripts/benchmark-comparison.py scripts/benchmark-pagination.py passed.
+
+python3 scripts/qualify.py, python3 scripts/verify-evidence.py, npm run verify:floor and node tests/floor-history.mjs passed. All eight offline outcomes, recovery and simulated decisions were refreshed. python3 scripts/live_receipt.py PACKET_DIRECTORY matched the original W11 receipt offline. No additional provider calls, owner decisions or publication.

@@ -1,8 +1,8 @@
 {
   "archive": {
-    "id": "20270101T035146Z-adb060d8",
+    "id": "20270101T041101Z-f885e041",
     "status": "observed",
-    "sha256": "becabe38fc38fbf93ac56992f67fec0d0dd013d217b2c3bb210df529a49a4413",
+    "sha256": "78f007be08d962a29e4bb96bfac82e25296af3ee21054d81d1bd1b1b15b58b63",
     "files": 63,
     "counts": {
       "before": 0,
@@ -10,12 +10,12 @@
       "after": null
     },
     "error": null,
-    "seconds": 5.653
+    "seconds": 9.936
   },
   "search": {
-    "id": "20270101T035152Z-9997bd2a",
+    "id": "20270101T041111Z-eab0dca4",
     "status": "observed",
-    "sha256": "675ed125e1b93b10d07876902c0198f5d33e60c481a56d0dc98af45acb85320b",
+    "sha256": "762a0263db9324a0536c603fb6d57eba4ca67972af2847804a157d8cc24fd061",
     "files": 65,
     "counts": {
       "before": 3,
@@ -23,12 +23,12 @@
       "after": null
     },
     "error": null,
-    "seconds": 4.837
+    "seconds": 8.556
   },
   "weekly": {
-    "id": "20270101T035157Z-9aa73b2e",
+    "id": "20270101T041120Z-5a501eec",
     "status": "observed",
-    "sha256": "592f31ba5ea741ab89ac56e743dcab6190eb382339495b2f2ff03982a8467898",
+    "sha256": "ce9707ec494550eab1a96b19bade152591c17c5d8cc9d0432e6a52e05ee225bf",
     "files": 64,
     "counts": {
       "before": 1,
@@ -36,12 +36,12 @@
       "after": null
     },
     "error": null,
-    "seconds": 5.076
+    "seconds": 6.147
   },
   "owner": {
-    "id": "20270101T035202Z-611df62f",
+    "id": "20270101T041126Z-852f803e",
     "status": "pending_review",
-    "sha256": "9e9bca6ca82ba42515b05e1b94ec1927be8b22fd01b6b525d6b32d7e02627992",
+    "sha256": "20286a18efd012ceef40174d167227a5e86264414be5480449d1ad6f7e1ebb87",
     "files": 150,
     "counts": {
       "before": 3,
@@ -50,12 +50,12 @@
       "repaired": 3
     },
     "error": null,
-    "seconds": 13.716
+    "seconds": 16.643
   },
   "studio": {
-    "id": "20270101T035216Z-88376ef2",
+    "id": "20270101T041143Z-af6007c1",
     "status": "pending_review",
-    "sha256": "386e9e6cd22abe1a524a7a4476dc2aa67346c389dffb85975c93388e1cb8c8fa",
+    "sha256": "d6ae53430124d417451cc2fa5d0453781dcb99495bc2d0ca5c35d84288c982b6",
     "files": 134,
     "counts": {
       "before": 5,
@@ -64,13 +64,13 @@
       "repaired": 5
     },
     "error": null,
-    "seconds": 10.2
+    "seconds": 23.039
   },
   "decisionSimulation": "rejection, revision, acceptance and stale refusal in temporary store",
   "depth": {
-    "id": "20270101T035242Z-2fff4a5d",
+    "id": "20270101T041239Z-4b5d8efe",
     "status": "observed",
-    "sha256": "998eb524f28230eb26fd6473176e37c10e4bb5aaae4d78409a906c4e63636575",
+    "sha256": "95ccc62677a2d428d613ed5cb6f58b770ceaa775a45e8f0d7850ba7f8f75f07e",
     "files": 85,
     "counts": {
       "before": 1,
@@ -78,12 +78,12 @@
       "after": null
     },
     "error": null,
-    "seconds": 3.583
+    "seconds": 4.936
   },
   "blocked": {
-    "id": "20270101T035245Z-313586fb",
+    "id": "20270101T041244Z-e9abc675",
     "status": "blocked",
-    "sha256": "b6bf0cc296b789106d6dd007ba8ce30dd0cfb36bd7decee4f7f2daef9438f120",
+    "sha256": "6c0454fa0613a080f2c7eb2b3812b4a5ca2934ae49dae1398cea97a88b9e757d",
     "files": 43,
     "counts": {
       "before": 1,
@@ -91,12 +91,12 @@
       "after": null
     },
     "error": "Missing required HTML route",
-    "seconds": 0.273
+    "seconds": 0.428
   },
   "resume": {
-    "id": "20270101T035246Z-b7f2771a",
+    "id": "20270101T041246Z-9c42a038",
     "status": "observed",
-    "sha256": "bb4b50fcfc94b2cdba580c1f286362132515275f57f101e8873fe54ac51b25c7",
+    "sha256": "ca9dbe3379e44cbe556b3a7d13c93920c055a9321106b7e49291ee7e110037b8",
     "files": 85,
     "counts": {
       "before": 1,
@@ -104,7 +104,7 @@
       "after": null
     },
     "error": null,
-    "seconds": 3.459
+    "seconds": 4.789
   },
   "recovery": "cancelled, resumed, duplicate refused",
   "liveAttempts": [
