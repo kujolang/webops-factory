@@ -44,3 +44,74 @@ class LifecycleTests(unittest.TestCase):
                     Path(d), factory.ROOT / "examples/studio-site", "before", check
                 )
             self.assertEqual(cmd.call_count, 1)
+
+
+class OperatorTests(unittest.TestCase):
+    def setUp(self):
+        import operator_cli, packet
+        from types import SimpleNamespace
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = Path(tmp.name)
+        runs = patch.object(factory, "RUNS", d / "runs")
+        runs.start()
+        self.addCleanup(runs.stop)
+        self.key = mission.identify()
+        self.root = mission.run_path(self.key)
+        self.state = dict(
+            id=self.key,
+            siteId="site",
+            status="blocked",
+            counts={},
+            providerCalls=0,
+            costUSD=0,
+        )
+        write(self.root / "state.json", self.state)
+        write(self.root / "plan.json", dict(source=str(d / "src")))
+        packet.seal(self.root)
+        self.args = SimpleNamespace(
+            command="export", run=self.key, destination=d / "export", redact=False
+        )
+        self.ops = operator_cli
+
+    def test_running_status_is_provisional_only(self):
+        import reader
+
+        (self.root / "packet.json").unlink()
+        with self.assertRaises(OSError):
+            self.ops.summary(self.key)
+        write(self.root / "state.json", dict(self.state, status="running"))
+        self.assertIsNone(self.ops.summary(self.key)["packet"])
+        self.assertIsNone(reader.call("status", dict(run=self.key))["packet"])
+        with self.assertRaises(OSError):
+            self.ops.dispatch(self.args)
+
+    def test_failed_export_is_retryable(self):
+        from packet import verify_packet
+
+        def interrupted(src, dest):
+            write(dest / "state.json", self.state)
+            raise OSError("Interrupted")
+
+        with (
+            patch.object(self.ops.shutil, "copytree", side_effect=interrupted),
+            self.assertRaises(OSError),
+        ):
+            self.ops.dispatch(self.args)
+        self.assertFalse(self.args.destination.exists())
+        self.assertEqual(self.ops.dispatch(self.args), verify_packet(self.root))
+        self.args.redact = True
+        with self.assertRaises(ValueError):
+            self.ops.dispatch(self.args)
+        self.args.destination = self.args.destination.with_name("summary")
+        self.assertTrue(self.ops.dispatch(self.args)["redacted"])
+        self.assertEqual(
+            [p.name for p in self.args.destination.iterdir()], ["summary.json"]
+        )
+
+    def test_renamed_run_cannot_claim_another_id(self):
+        key = mission.identify()
+        self.root.rename(mission.run_path(key))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            self.ops.summary(key)

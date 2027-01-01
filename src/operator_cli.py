@@ -9,16 +9,31 @@ from packet import verify_packet, seal
 from observations import compare
 
 
-def verified(key):
+def checked_receipt(key):
     root = run_path(key)
-    verify_packet(root)
-    return root
+    receipt = verify_packet(root)
+    if receipt["id"] != key:
+        raise ValueError("Run directory and packet identity differ")
+    return root, receipt
+
+
+def verified(key):
+    return checked_receipt(key)[0]
 
 
 def summary(key):
-    root = verified(key)
+    root = run_path(key)
+    if not (root / "packet.json").exists():
+        state = load(root / "state.json")
+        if (
+            state.get("status") == "running"
+            and state.get("id") == key
+            and (root / "plan.json").is_file()
+        ):
+            return dict(state, packet=None)
+    root, receipt = checked_receipt(key)
     state = read(root / "state.json")
-    state["packet"] = sha(root / "packet.json")
+    state["packet"] = receipt["sha256"]
     if (root / "review.json").exists():
         state["review"] = read(root / "review.json")
     return state
@@ -275,28 +290,39 @@ def dispatch(a):
         write(core.RUNTIME / "locks" / (a.run + ".cancel"), "cancel")
         return dict(cancellationRequested=a.run)
     if name == "export":
-        root = verified(a.run)
+        root, receipt = checked_receipt(a.run)
         dest = Path(a.destination).absolute()
         if dest.resolve().is_relative_to(core.RUNS.resolve()) or dest.exists():
             raise ValueError("Select a new folder outside runs")
         source = Path(read(root / "plan.json")["source"]).resolve()
         if dest.resolve().is_relative_to(source):
             raise ValueError("Do not export into the source tree")
-        if a.redact:
-            dest.mkdir()
-            state = read(root / "state.json")
-            write(
-                dest / "summary.json",
-                dict(
-                    id=identify(),
-                    status=state["status"],
-                    counts=state["counts"],
-                    omitted="All source, identifying fields, evidence and approvals",
-                ),
-            )
-            return dict(redacted=True, sha256=sha(dest / "summary.json"))
-        shutil.copytree(root, dest)
-        return verify_packet(dest)
+        # Keep failed copies private and off the requested path until fully checked.
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+            staged = Path(tmp) / "bundle"
+            if a.redact:
+                staged.mkdir(mode=0o700)
+                state = read(root / "state.json")
+                write(
+                    staged / "summary.json",
+                    dict(
+                        id=identify(),
+                        status=state["status"],
+                        counts=state["counts"],
+                        omitted="All source, identifying fields, evidence and approvals",
+                    ),
+                )
+                result = dict(redacted=True, sha256=sha(staged / "summary.json"))
+            else:
+                shutil.copytree(root, staged)
+                result = verify_packet(staged)
+                if result != receipt:
+                    raise ValueError("Export differs from requested packet")
+            if dest.exists():
+                raise ValueError("Export destination already exists")
+            staged.rename(dest)
+            return result
     raise ValueError("Unknown operation")
 
 
