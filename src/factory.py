@@ -237,16 +237,38 @@ def execute(mission_path,fixture=False):
     state['durationSeconds']=round(time.monotonic()-start,3);write(run/'state.json',state);print(json.dumps(state,indent=2));return 0 if state['status']=='approval_required' else 1
 
 def recent_runs():
-    if not RUNS.is_dir() or RUNS.is_symlink():return []
-    with os.scandir(RUNS) as listing:
+    # Resolve the history directory once per poll. Always read current state.
+    try:
+        root = os.open(RUNS, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return []
+    try:
+        return _recent_states(root)
+    finally:
+        os.close(root)
+
+
+def _recent_states(root):
+    with os.scandir(root) as listing:
         names=heapq.nlargest(200,(entry.name for entry in listing
             if RUN_ID.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False)))
     records=[]
     for name in names:
         try:
-            path=confined(RUNS,name+'/state.json')
-            if not path.is_file():continue
-            with path.open('rb') as file:payload=file.read(65_537)
+            folder = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+            try:
+                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                fd = os.open("state.json", flags, dir_fd=folder)
+            finally:
+                os.close(folder)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_size > 65_536:
+                    continue
+                with os.fdopen(fd, 'rb', closefd=False) as file:
+                    payload = file.read(65_537)
+            finally:
+                os.close(fd)
             if len(payload)>65_536:continue
             record=json.loads(payload)
         except (OSError,ValueError):

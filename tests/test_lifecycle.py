@@ -209,3 +209,30 @@ class BrowserBatchTests(unittest.TestCase):
         with self.assertRaises(mission.Cancelled):
             mission.browser_batch(["first", "second"], started.append, checkpoint)
         self.assertEqual(started, ["first"])
+
+
+class HistoryTests(unittest.TestCase):
+    def test_fresh_bounded_history_skips_links_and_large_records(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(factory, "RUNS", Path(d) / "runs"),
+        ):
+            key = "20261231T000000Z-00000000"
+            state = dict(id=key, title="Example", counts={}, status="running")
+            path = factory.RUNS / key / "state.json"
+            write(path, state)
+            self.assertEqual(factory.recent_runs(), [state])
+            state["status"] = "observed"
+            write(path, state)
+            self.assertEqual(factory.recent_runs(), [state])
+            write(path, dict(state, title="a" * 65536))
+            self.assertEqual(factory.recent_runs(), [])
+            path.unlink()
+            other = Path(d) / "other" / "state.json"
+            write(other, state)
+            path.symlink_to(other)
+            self.assertEqual(factory.recent_runs(), [])
+            path.unlink()
+            path.parent.rmdir()
+            path.parent.symlink_to(other.parent)
+            self.assertEqual(factory.recent_runs(), [])
