@@ -16,6 +16,10 @@
     "kujo-workflows": {
       "url": "https://github.com/kujolang/kujo-workflows.git",
       "commit": "d766eae4fd9a131e51c34796d029fd3bc6974689"
+    },
+    "contentgraph": {
+      "url": "https://github.com/kujolang/contentgraph.git",
+      "commit": "ce4ff66a236d00c0e60dedfca3020ed4240b9e7a"
     }
   }
 }

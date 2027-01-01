@@ -1,0 +1,129 @@
+{
+  "roles": {
+    "trend-scout": {
+      "AGENT.md": "02973c27e1836a66c18e91db4219043f647fca8474125ea406b1938d5fdff960",
+      "SKILL.md": "6e305e69bbce464d438ca06892df488124070a361f043ea9179e648711c3b92a"
+    },
+    "keyword-opportunity-analyst": {
+      "AGENT.md": "b9d0ee2caf269eca5c9c713edecc74a8e4d8072662a197e4ff7acfbb123b219f",
+      "SKILL.md": "055090713809473a0841fee7e729d301de5ea673b01366f46b5e5cc459b52cce"
+    },
+    "competitor-intelligence-analyst": {
+      "AGENT.md": "240d8fe0a588d3242eaa6344be75b2374177ff33f6440d6dbb9788737cf9afa2",
+      "SKILL.md": "95b7bf64d5c3a494ba8c88efe057a07131f0e03fd50852b894d9bb346ee5b4fa"
+    },
+    "content-gap-analyst": {
+      "AGENT.md": "0ada003291ee4d745749f8c0c67517b4a91556c6b4ff56bfac297798ef4f7522",
+      "SKILL.md": "2bbb04b6574b9496022e7d02bb44a203a3d5815c06c36567f709b74406d766ec"
+    },
+    "backlink-mention-analyst": {
+      "AGENT.md": "db9a9aca2d8d20beca01f4112ef82a34175bca4fbcd624c14e330b3b97bb4869",
+      "SKILL.md": "54f028d6e73ed6e08681c54f74316acbe29ddcc3eabc03fcf64d41813f0640c0"
+    },
+    "seo-auditor": {
+      "AGENT.md": "4f527b327391b92039e5b01dbe9281bd0d3530b5a3cd5e66827c60efbbaf01be",
+      "SKILL.md": "2c0cc198afa0fe68b4318b6fb27ea90329e42fb268ba9de46e9a3d7eb97957d6"
+    },
+    "search-performance-analyst": {
+      "AGENT.md": "2de6de191e017342cee990ba5a3537e0b670d599c40f37b52279c9d4b622157e",
+      "SKILL.md": "baf7b517201186b718aa6eee4ae57df2980b382757ed735940558cee66dc3890"
+    },
+    "indexation-analyst": {
+      "AGENT.md": "b9e7d6c3ac5c4afa540590173a3972f8d7d72a4cc13ad1f0b3069f29e6a29e53",
+      "SKILL.md": "0d1c84147e68096bbd76ad6eab76229928943d7b8eeddef73e11a0242c983433"
+    },
+    "technical-seo-auditor": {
+      "AGENT.md": "cbf1da41eaeafced1565652334af630e45408847dc19c2679f0a7318a0684abe",
+      "SKILL.md": "8289d2af98a5df04c7f48465ea78d0a48d60469be46fb35f4ca3caf5d6c242ad"
+    },
+    "ai-search-visibility-analyst": {
+      "AGENT.md": "6195b17d742b92b92c8270c1ce2de11390a5c1326704a0dbc7757dd8d5918a03",
+      "SKILL.md": "b891931622e265d538cf25f080c7ed20a9c144a4ab529337a0d8b95809daab25"
+    },
+    "content-decay-analyst": {
+      "AGENT.md": "1764d10b07057d7b1fb02c4904949f4c0666fdfd16c314b25cd12928ccb0997e",
+      "SKILL.md": "f954e5f77cce34f50d215a1f43c8b0397f1d1b82e3a98b2a20e662267083b5d9"
+    },
+    "internal-link-specialist": {
+      "AGENT.md": "72b21d463b6cd96a520cb8eb652e823a744288ab9e91b061a7d910f8d42278de",
+      "SKILL.md": "880ee365778bc482c14d5caeaff09c0cd3c8dfd649d13766cce00988ba66f307"
+    },
+    "content-accuracy-reviewer": {
+      "AGENT.md": "25f32c74ddb9c6c496400c54a8e7b8939fb019f6223443b3efa071dbfc6bce50",
+      "SKILL.md": "bffc6c5bb791d6d67b0faed046848161050cb8d94f78d1daf0a637234d70962a"
+    },
+    "cannibalization-analyst": {
+      "AGENT.md": "6957074c6e411793a525b6bbb18ea1dcd27edc49733bbba609250dfe7a4ecba4",
+      "SKILL.md": "fdc8cdc538b1af38f4d3afaa93bd84ab47491e8c5fd59cd046eba72aaf2607c9"
+    },
+    "content-portfolio-manager": {
+      "AGENT.md": "726c225f045cbba15a78c2f4f77bf123bce6b2bd04127980c8d3d3ed20e42ccb",
+      "SKILL.md": "e3d2beaac1cac9af06b5290b1e0b2ceb0bb62ed8d4d97db71372c354ea3cb994"
+    },
+    "content-pruning-analyst": {
+      "AGENT.md": "9ea8c1312ceb0797765d61087f592368a6b0de62c9f8103604c5318068979d3c",
+      "SKILL.md": "3b2b55d0af892732216d5475d8072f239dbc7ba5daae0c60a40bdc56c7b31017"
+    },
+    "site-qa-operator": {
+      "AGENT.md": "bd6bab9f5be9cbd419fbd97e5d8b7bc418ae61db6823eb6611586829b3157379",
+      "SKILL.md": "12838111ce699dcd03b3d6f4f2ae25a936d0cdaedae2b9f8470bbeefd79e703d"
+    },
+    "performance-analyst": {
+      "AGENT.md": "4a0754299caeaadb0ef6d60649ee8c5a0c0732b31834fa81b88020befbf78d43",
+      "SKILL.md": "0cdfb2c135eaaa98596d55bd3e5dadf18622ca579eafb398081bf6c72a99571d"
+    },
+    "accessibility-auditor": {
+      "AGENT.md": "c285991af5c029c4c518d2bc301b38fb198d6ac28fcdb163fc21fa38798dc664",
+      "SKILL.md": "baa9bb7509158c721b9666c5e8327d2ce0d22b5741a98f64d8cc43d49d8eb84d"
+    },
+    "schema-auditor": {
+      "AGENT.md": "e3c22ca288e58da95199b9cd797e0cd8a3f1b9b2fba5a592db0608c694eeb67a",
+      "SKILL.md": "9b598e049f54b7f6503aa5e359d3131302ddf982649ac45b279c35f7dd82f42c"
+    },
+    "link-health-auditor": {
+      "AGENT.md": "53e67078cefed1e18bc3bcd8fa0b82ddf589b86de410016aaf01e948dfdb6764",
+      "SKILL.md": "736ad8c57d7e408a493f18e5916fe5326fe782cf1884aec65e497c365d1ba6a0"
+    },
+    "metadata-auditor": {
+      "AGENT.md": "4459acb7f9e267ef0d050d5377fb176e226d24764ef48265e7ea4979b4476f80",
+      "SKILL.md": "0a57ea3be5d49884e6d8db015e864128eaf61f55e1645bb0e44a2ae7b4fd9a7b"
+    },
+    "search-submission-operator": {
+      "AGENT.md": "ad60710022514cb6b70a0eff848bb2b98e10b6306961410cc28d99f2c872425a",
+      "SKILL.md": "67a4d53d31bd39e673b11a219142fa1f6d2d26ae3e38ab585e87d6fa9b125355"
+    },
+    "analytics-analyst": {
+      "AGENT.md": "2932057bbe9627db39eb5738de762be5b58159ac9866b2a313a96e755e1769e7",
+      "SKILL.md": "54e024c7b8413cb125d2b3dbb6816c16c8dcee98baf0985aecab6c66aecc7983"
+    },
+    "information-architecture-auditor": {
+      "AGENT.md": "14118228e1e6df4cfd21e0cecca54e50f50325625674d79fcc99b3acc2ac7a2a",
+      "SKILL.md": "c87a2e440b07db26491dc70067800435d8da1a38ba6903757ac3f70c51901d7b"
+    },
+    "distribution-operator": {
+      "AGENT.md": "906e1cc00a99d8a68ff0b9826bef04bdedd2545f2782dc5e36ab395cd94e2546",
+      "SKILL.md": "5f6a49673cc99fa96004b79559a21d7e69c3f03de9e6710474d94119b4a7bf5a"
+    },
+    "search-web-standards-watch": {
+      "AGENT.md": "3a08f1fc2a967754d9b98eab8ae8379fbda735765f58d0c9120f7ba2cd859814",
+      "SKILL.md": "1183b32b0168672b568281eae896b740bed79c801b01fb445c449733e01f8045"
+    },
+    "webops-reporter": {
+      "AGENT.md": "5c073ea375afe79467af985b57d82e760e48f9bcfaf98b3404e53c1ae81c0027",
+      "SKILL.md": "c9eeaf4ff3429b4ead279081054ab5087765e6dd8a39592806712697e4e8c5e5"
+    }
+  },
+  "workflows": {
+    "webops-ai-visibility-benchmark": "fixture passed, deferred live workflow",
+    "webops-content-refresh": "fixture passed, deferred live workflow",
+    "webops-dashboard": "upstream unit tests, local read-only projection",
+    "webops-finding-to-fix": "fixture passed, local adapter",
+    "webops-monthly-seo-review": "fixture passed, deferred live workflow",
+    "webops-post-publish": "fixture passed, deferred live workflow",
+    "webops-quarterly-content-portfolio": "fixture passed, deferred live workflow",
+    "webops-site-bootstrap": "fixture passed, local adapter",
+    "webops-weekly-content-intelligence": "fixture passed, deferred live workflow",
+    "webops-weekly-search-intelligence": "fixture passed, deferred live workflow",
+    "webops-weekly-site-health": "fixture passed, local adapter"
+  }
+}

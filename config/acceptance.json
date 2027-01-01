@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "criteria": {
+    "W01": "Legacy Studio, recorded v1 import, package verification and existing tests pass.",
+    "W02": "Pinned role and workflow inventory validates, with actual handoff receipts for adopted routes.",
+    "W03": "Structured, legacy and natural-language inputs converge on validated plans with explicit permissions.",
+    "W04": "A new operator completes an offline audit with real crawl and browser receipts and zero model calls.",
+    "W05": "All four repairs replay byte-for-byte on a copy, with unchanged originals and unsupported operations refused.",
+    "W06": "Multilingual docs, small business and editorial profiles run without controller changes.",
+    "W07": "Deep pages, orphans, truncated coverage and unseen issues appear correctly in reports.",
+    "W08": "Two successive exports prove stable identities, regressions, resolutions and expiring exceptions.",
+    "W09": "ContentGraph and SearchBridge evidence joins produce reproducible recommendations and honest missing-data behavior.",
+    "W10": "Desktop and mobile checks detect a deliberately broken non-homepage journey and verify its correction.",
+    "W11": "Authored, fixture and live proposals remain distinguishable. Live execution has an authorized example and bounded usage.",
+    "W12": "Incomplete review, revision, independent pass, human rejection, acceptance and invalidation are exercised.",
+    "W13": "Interruption, cancellation, retry and resume preserve prior evidence and prevent duplicate effects.",
+    "W14": "Success and diagnostic exports verify independently, reject drift and preserve client separation.",
+    "W15": "CLI, floor, CI, skill and MCP agree on status, scope, costs and blockers.",
+    "W16": "Clean installs, diagnostics, upgrade and rollback pass on declared platforms.",
+    "W17": "Matched benchmarks demonstrate a measured gain with equivalent findings, edits and review coverage.",
+    "W18": "CI, documentation, audit results and release recommendation agree with the checked evidence."
+  }
+}
