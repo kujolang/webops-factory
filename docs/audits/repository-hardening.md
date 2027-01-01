@@ -153,3 +153,29 @@ Browser mode samples the benchmark and descendants with a 50 ms sleep between sa
 npm run verify passed 63 tests, the legacy package and 24 Markdown link checks. WEBOPS_BROWSER_WORKERS=1 python3 -m unittest discover -s tests -p 'test_*.py' passed 63 tests. python3 -m compileall -q src and ruff check --select F src/siteops.py src/mission.py tests/test_memory.py tests/test_lifecycle.py scripts/benchmark-memory.py passed.
 
 WEBOPS_BROWSER_WORKERS=1 python3 scripts/qualify.py passed all eight local outcomes plus recovery and simulated decisions. python3 scripts/verify-evidence.py, npm run verify:floor and node tests/floor-history.mjs passed. python3 scripts/live_receipt.py PACKET_DIRECTORY matched the original W11 evidence offline. No new provider calls, owner decisions or publication.
+
+## Report memory and search performance · 2026-12-31 Detroit
+
+Fix mode on webops-factory main from 4ae66648844dbdd97db052e2d101279f6f7d0f02 through cb7168e8e110f395755d37066d8d08bdaa3dc4ca. Scope was local report generation and repeated SearchBridge measurements. The baseline npm run verify passed 63 tests.
+
+| ID | Priority | Area | Finding and evidence | Action | Status |
+|---|---|---|---|---|---|
+| R1 | P1 | Report memory | Pretty printing materialized all encoder tokens and the complete output string before writing. Large receipts drove peak process RSS above 86 MiB. | Write groups of 2,048 tokens to the temporary file and replace only after encoding succeeds. Test byte parity and late failure. | Fixed, high confidence on measured fixture |
+| R2 | P1 | Search priority | Repeated rows scanned the page list and parsed the same URLs across dates and dimensions. | Index imported pages, reuse only successful resolutions locally, avoid temporary concatenated lists and sort the queue in place. | Fixed, high confidence on repeated URLs |
+
+### Scope and tradeoffs · phases 0–16
+
+0–2 reviewed the shared writer, imported search data, baseline and duplicate allocations. 3–6 measured time, peak resident memory and output equivalence. Full Python report objects and individual JSON strings can still be large. Token grouping bounds the number of encoder fragments per write, not their bytes. No model context, registration, retries, tool receipts or provider usage changed.
+
+7–10 reviewed partial writes, cancellation cleanup, ordering, property separation, row validation and stable priority ties. The writer preserves atomic replacement, the final JSON newline and raw text semantics. A late encoder error leaves the prior receipt intact. Cached matches expire at the end of prioritization and their count cannot exceed the imported page count. Repeated clicks still accumulate. Unmatched and ambiguous rows remain separate. 11–16 reviewed tests, build, CI, operator effects, docs and dependencies. No new dependency, cross-repository change, installation step, public API, CLI flag or repair change. Existing test discovery includes the new behavior checks.
+
+### Matched measurements · phases 17–18
+
+From the installed repository root, run python3 scripts/benchmark-memory.py CHECKOUT reports and python3 scripts/benchmark-memory.py CHECKOUT search for each revision. macOS x86_64, Python 3.10, four fresh workers per case. Discard the first and report the median of the remaining three lifetime peak RSS readings. Elapsed time excludes fixture creation and digest calculation.
+
+- The reports fixture analyzes 8,000 missing links with Unicode attributes, prioritizes findings and writes both JSON files. Peak RSS was 90.535, 86.945 and 90.422 MiB before and 30.109, 30.598 and 30.555 MiB after. Median dropped 66.2% from 90.422 to 30.555 MiB. Median time moved from 1.116 to 1.014 seconds with overlapping ranges. The digest of both file hashes stayed 0dfd51ef7eb95cc7a1bbabd7db06317494cc5db1949ffb5bb1d22205dc7f3a65.
+- The search fixture prioritizes 480 pages using 9,000 synthetic rows. Times were 136, 142 and 120 ms before and 11, 11 and 12 ms after. Median fell 91.9% from 136 to 11 ms. Peak RSS medians were 15.688 and 15.867 MiB. The lookup tables use some memory. Report digest stayed a5871c55e6493412713819baf6029310f5bfe6547ac288520a30b271d64d39d2. Reuse depends on repeated page URLs. Neither benchmark measures total browser or live mission cost.
+
+npm run verify passed 66 tests, the legacy package and 24 Markdown link checks. python3 -m compileall -q src and ruff check --select F src/observations.py src/siteops.py scripts/benchmark-memory.py tests/test_report_costs.py passed.
+
+python3 scripts/qualify.py, python3 scripts/verify-evidence.py, npm run verify:floor and node tests/floor-history.mjs passed. All eight offline outcomes, recovery and simulated decisions were refreshed with default workers. python3 scripts/live_receipt.py PACKET_DIRECTORY matched retained W11 evidence offline. No new provider calls or owner decisions.

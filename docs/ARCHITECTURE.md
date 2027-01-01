@@ -25,3 +25,7 @@ The history reader opens the runs directory once per request and reads up to 200
 Set WEBOPS_BROWSER_WORKERS=1 to dispatch those local checks sequentially. The default remains 2. Both paths check for cancellation before dispatch. The controller streams verified SiteProbe JSONL one record at a time and retains successful route names for coverage. It computes the interior page set once for graph recommendations.
 
 Static observations keep the current page's audit tags, including arbitrary elements with fragment IDs, and the findings and cross-page evidence needed for the report. Source offsets follow the parser's increasing line numbers using a single newline iterator. The full tag mode remains available for repair boundaries.
+
+JSON receipts are written to a temporary file in batches of up to 2,048 encoder tokens. A single string may exceed the size of a typical batch. The completed file replaces the previous receipt atomically. Raw text and JSON formatting retain their existing byte conventions.
+
+SearchBridge prioritization builds a page set once per report. It remembers successful URL matches only during that call, up to the number of imported pages. Each measurement still undergoes date and click validation. Ambiguous and unmatched rows retain their original order and multiplicity.
