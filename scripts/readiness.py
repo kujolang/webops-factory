@@ -1,6 +1,6 @@
 """Verify the checked-in evidence index. Default exit status gates full release."""
 
-import argparse, hashlib, json, sys
+import argparse, hashlib, json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +46,60 @@ def build_id():
     ).hexdigest()
 
 
+def check_outcomes(proofs, live_required):
+    """Require distinct receipts for each exercised scenario, even after reindexing."""
+    seen = set()
+    for case in (
+        "archive",
+        "search",
+        "weekly",
+        "depth",
+        "resume",
+        "blocked",
+        "studio",
+        "owner",
+    ):
+        result = proofs[case]
+        expected = "observed"
+        if case == "blocked":
+            expected = "blocked"
+            if not result["error"]:
+                raise ValueError("Missing diagnostic reason")
+        elif case in ("owner", "studio"):
+            expected = "pending_review"
+            count = 3 if case == "owner" else 5
+            if result["counts"] != dict(before=count, after=0, repaired=count, pages=3):
+                raise ValueError("Candidate quality check failed")
+        if (
+            result["status"] != expected
+            or result["id"] in seen
+            or not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", result["id"])
+            or not re.fullmatch(r"[0-9a-f]{64}", result["sha256"])
+            or type(result["files"]) is not int
+            or result["files"] < 1
+        ):
+            raise ValueError("Invalid receipt for " + case)
+        seen.add(result["id"])
+    if not proofs["decisionSimulation"] or not proofs["recovery"]:
+        raise ValueError("Missing decision or recovery evidence")
+    if live_required:
+        from live_receipt import validate
+
+        record = proofs.get("authorizedLive")
+        validate(record)
+        floor = record["floor"]
+        if (
+            record["id"] in seen
+            or floor["sourceRun"] != record["id"]
+            or floor["ok"] is not True
+            or floor["repairs"] != record["counts"]["repaired"]
+            or floor["pageErrors"]
+            or floor["mobileOverflow"] is not False
+            or floor["desktopImagesLoaded"] is not True
+        ):
+            raise ValueError("Floor evidence does not confirm the live candidate")
+
+
 def check(ledger):
     criteria = read("config/acceptance.json")["criteria"]
     if set(criteria) != {f"W{i:02}" for i in range(1, 19)} or set(criteria) != set(
@@ -72,18 +126,16 @@ def check(ledger):
         ):
             raise ValueError("Incomplete " + key)
         totals[row["status"]] += 1
+        if (
+            not {"docs/qualification-runs.json", "docs/QUALIFICATION.md"}
+            <= row["evidence"].keys()
+        ):
+            raise ValueError("Missing required evidence for " + key)
         for name, expected in row["evidence"].items():
             if checksum(ROOT / name) != expected:
                 raise ValueError("Changed evidence " + key + " " + name)
     proofs = read("docs/qualification-runs.json")
-    for k in ["owner", "studio"]:
-        if proofs[k]["status"] != "pending_review" or proofs[k]["counts"]["after"] != 0:
-            raise ValueError("Candidate quality check failed")
-    if (
-        proofs["blocked"]["status"] != "blocked"
-        or proofs["resume"]["status"] != "observed"
-    ):
-        raise ValueError("Invalid recovery data")
+    check_outcomes(proofs, ledger["results"]["W11"]["status"] == "passed")
     before = read("docs/baseline.json")["samples"]
     after = read("docs/optimized.json")["samples"]
     if (
@@ -91,10 +143,6 @@ def check(ledger):
         or after["navigation"]["median"] > before["navigation"]["median"] * 0.8
     ):
         raise ValueError("Benchmark evidence drift")
-    if ledger["results"]["W11"]["status"] == "passed":
-        from live_receipt import validate
-
-        validate(proofs.get("authorizedLive"))
     return totals
 
 

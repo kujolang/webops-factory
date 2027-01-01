@@ -179,3 +179,28 @@ class RecoveryTests(unittest.TestCase):
                 self.assertEqual(list(root.parent.iterdir()), [root])
                 self.assertEqual(packet.verify_packet(root)["sha256"], checksum)
                 self.assertFalse((runtime / "locks" / (key + ".next")).exists())
+
+
+class ReadinessTests(unittest.TestCase):
+    def test_mixed_and_partial_receipts(self):
+        import copy
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import readiness
+
+        proofs = readiness.read("docs/qualification-runs.json")
+        readiness.check_outcomes(proofs, True)
+        for key, changes in [
+            ("archive", {"status": "blocked"}),
+            ("weekly", {"id": proofs["search"]["id"]}),
+            ("depth", {"files": 0}),
+            ("owner", {"counts": proofs["studio"]["counts"]}),
+            ("resume", {"sha256": ""}),
+        ]:
+            data = copy.deepcopy(proofs)
+            data[key].update(changes)
+            with self.subTest(case=key), self.assertRaises(ValueError):
+                readiness.check_outcomes(data, True)
+        proofs["authorizedLive"]["floor"]["sourceRun"] = proofs["studio"]["id"]
+        with self.assertRaisesRegex(ValueError, "Floor evidence"):
+            readiness.check_outcomes(proofs, True)
