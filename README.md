@@ -19,6 +19,12 @@ The visual floor shows the handoffs, repair values, reasons, browser screenshots
 
 ![The WebOps Factory floor](docs/factory-floor.png)
 
+## Offline upgrade preview
+
+After installation and setup, run `python3 src/factory.py inspect examples/docs.json` without signing in. For a candidate, use `python3 src/factory.py propose examples/docs.json --values examples/owner.json --author Owner`. The candidate waits for independent review. Neither command writes to the source.
+
+See the [operator handbook](docs/OPERATOR.md), [implementation ledger](docs/IMPLEMENTATION-LEDGER.md), [capabilities](docs/capabilities.json), [qualification](docs/QUALIFICATION.md), [hardening and benchmarks](docs/audits/repository-hardening.md) and [acceptance evidence](docs/acceptance.json). The v1 commands and demo below remain available.
+
 ## Start here
 
 Requirements: macOS or Linux, Git, Python 3.10+, Node 26.12.1 or later 26.x, and a Codex account for live workers. No API key is required when using Codex account authentication. Provider access and usage remain subject to your account.
@@ -85,7 +91,7 @@ npm run factory -- verify RUN_ID
 npm run verify
 ```
 
-Review the patch and candidate before moving changes into your own release process. The floor has no deploy button, and the runner has no apply-to-source command. If a run stops, inspect its error and retained evidence, clarify the mission or repair the input, and start a new run. Automatic retries and resume are not implemented.
+Review the patch and candidate before moving changes into your own release process. The floor has no deploy button, and the runner has no apply-to-source command. If a run stops, inspect its error and retained evidence, clarify the mission or repair the input, and start a new run. The legacy run command has no resume operation. Use the new inspection and proposal commands for offline recovery.
 
 ## Built from Kujo
 

@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "build": "4a3bac04f06c295b20bc950ddae4e9af1732e98a4944a307cbe1c8f9ed3b0347",
+  "results": {
+    "W01": {
+      "expected": "Legacy Studio, recorded v1 import, package verification and existing tests pass.",
+      "owner": "Factory maintainer",
+      "command": "npm run verify && npm run demo",
+      "fixture": "v1 Studio",
+      "result": "40 tests and original package passed",
+      "limitation": "Legacy path",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W02": {
+      "expected": "Pinned role and workflow inventory validates, with actual handoff receipts for adopted routes.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/contracts.py && python3 scripts/verify-evidence.py",
+      "fixture": "pinned WebOps packages and Studio",
+      "result": "28 pairs, 10 workflow fixtures, 4 dashboard tests, scoped handoffs",
+      "limitation": "Offline contracts and labeled adapters",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067",
+        "docs/capabilities.json": "6cae820a0c28fdf4777e74c5d759c037723a160b1bc44e54573ce7f6ef8db5a0"
+      }
+    },
+    "W03": {
+      "expected": "Structured, legacy and natural-language inputs converge on validated plans with explicit permissions.",
+      "owner": "Factory maintainer",
+      "command": "npm run verify",
+      "fixture": "plan equivalence",
+      "result": "CLI brief and JSON normalize to the same OBSERVE plan",
+      "limitation": "Local source required",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W04": {
+      "expected": "A new operator completes an offline audit with real crawl and browser receipts and zero model calls.",
+      "owner": "Factory maintainer",
+      "command": "bash scripts/portability.sh",
+      "fixture": "archive",
+      "result": "Clean install to local report in 35 seconds",
+      "limitation": "Warm caches, macOS",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W05": {
+      "expected": "All four repairs replay byte-for-byte on a copy, with unchanged originals and unsupported operations refused.",
+      "owner": "Factory maintainer",
+      "command": "npm run verify",
+      "fixture": "Studio and guide",
+      "result": "All four kinds replayed by git apply with exact bytes",
+      "limitation": "Static supported HTML",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W06": {
+      "expected": "Multilingual docs, small business and editorial profiles run without controller changes.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/qualify.py",
+      "fixture": "archive, docs, Studio",
+      "result": "All three profiles ran",
+      "limitation": "Public sample exports",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W07": {
+      "expected": "Deep pages, orphans, truncated coverage and unseen issues appear correctly in reports.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/qualify.py",
+      "fixture": "36-page chain",
+      "result": "Uncrawled deep pages and orphans retained",
+      "limitation": "30-page and depth-three crawl cap",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W08": {
+      "expected": "Two successive exports prove stable identities, regressions, resolutions and expiring exceptions.",
+      "owner": "Factory maintainer",
+      "command": "npm run verify && python3 scripts/qualify.py",
+      "fixture": "guide, next, expiry",
+      "result": "New timetable issue, resolved findings, recurrence and expiry",
+      "limitation": "No automatic move reconciliation",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W09": {
+      "expected": "ContentGraph and SearchBridge evidence joins produce reproducible recommendations and honest missing-data behavior.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/qualify.py",
+      "fixture": "search.json and docs",
+      "result": "ContentGraph receipts and 12 measured-format clicks, ambiguous and missing rows separated",
+      "limitation": "Synthetic import only",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W10": {
+      "expected": "Desktop and mobile checks detect a deliberately broken non-homepage journey and verify its correction.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/qualify.py",
+      "fixture": "French timetable",
+      "result": "Both viewports detected missing interior target, fixed candidate journeys passed",
+      "limitation": "Static links and first focus only",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W11": {
+      "expected": "Authored, fixture and live proposals remain distinguishable. Live execution has an authorized example and bounded usage.",
+      "owner": "Factory maintainer",
+      "command": "python3 src/factory.py propose examples/studio.json --live",
+      "fixture": "Studio",
+      "result": "Blocked awaiting separate authorization for a fresh provider example",
+      "limitation": "No new live receipt",
+      "next": "Obtain separate authorization and verify live receipts",
+      "status": "blocked",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W12": {
+      "expected": "Incomplete review, revision, independent pass, human rejection, acceptance and invalidation are exercised.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/qualify.py",
+      "fixture": "disposable review sequence",
+      "result": "Pending, stale, rejection, revision and acceptance passed",
+      "limitation": "Simulated decisions only",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W13": {
+      "expected": "Interruption, cancellation, retry and resume preserve prior evidence and prevent duplicate effects.",
+      "owner": "Factory maintainer",
+      "command": "npm run verify && python3 scripts/qualify.py",
+      "fixture": "interrupted checkpoint and cancelled crawl",
+      "result": "Lock refusal, cancellation, new attempt and duplicate refusal passed",
+      "limitation": "Offline restarts repeat checks",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W14": {
+      "expected": "Success and diagnostic exports verify independently, reject drift and preserve client separation.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/qualify.py && npm run verify",
+      "fixture": "owner and blocked packets",
+      "result": "Offline export, drift checks and site identity controls passed",
+      "limitation": "Local trust, unsigned receipts",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W15": {
+      "expected": "CLI, floor, CI, skill and MCP agree on status, scope, costs and blockers.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/verify-evidence.py && npm run verify:floor",
+      "fixture": "8 outcomes and demo",
+      "result": "CLI, skill command resolution, MCP, desktop and mobile floor checks passed",
+      "limitation": "Local stdio and browser checks",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W16": {
+      "expected": "Clean installs, diagnostics, upgrade and rollback pass on declared platforms.",
+      "owner": "Factory maintainer",
+      "command": "bash scripts/portability.sh",
+      "fixture": "v0.1.1 and current",
+      "result": "Clean install, import, second setup and rollback passed",
+      "limitation": "macOS x86_64 and Ubuntu CI only",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64 / Ubuntu CI",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067"
+      }
+    },
+    "W17": {
+      "expected": "Matched benchmarks demonstrate a measured gain with equivalent findings, edits and review coverage.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/benchmark.py .",
+      "fixture": "24 pages \u00d7 80 links",
+      "result": "89.3% lower median with matching findings",
+      "limitation": "Static audit only",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067",
+        "docs/baseline.json": "b728044ec737ae962f64205a0c61daefa7b351a6f790725449b6e5d20c8d2692",
+        "docs/optimized.json": "4a80876e28cd6109ce9be63f250d9d63903d0539750fdc76a41853d89df45905"
+      }
+    },
+    "W18": {
+      "expected": "CI, documentation, audit results and release recommendation agree with the checked evidence.",
+      "owner": "Factory maintainer",
+      "command": "python3 scripts/readiness.py --validate-index",
+      "fixture": "release ledger",
+      "result": "Engineering preview with full release blocked",
+      "limitation": "Needs manual evidence review for promotion",
+      "next": "Recheck after affected changes",
+      "status": "passed",
+      "revision": "5bb25faa118f453f3001f86847b2c301d00a13f8",
+      "platform": "macOS x86_64",
+      "evidence": {
+        "docs/QUALIFICATION.md": "5d276dae9e355b5b8da83454511b5bbd88bf8053d95a9f77476e1db4ec2aa6dc",
+        "docs/qualification-runs.json": "9421a3523494461ad240adce5256ab46a27514ca485dfadc4c6b256823b0a067",
+        "docs/OPERATOR.md": "52706be2d2e0a892474af41734b681291378d3de4bfd5dbbcea52d4736114345",
+        "docs/audits/repository-hardening.md": "7f2197b6bfdf5dfbaaa752e60fd4335005be8e36dcafef0100ac07aa06c993ac",
+        "README.md": "70da56a7f7014c4ff347ef71db522ae7f505463a3d62bea4eb781742d4915e63"
+      }
+    }
+  }
+}
