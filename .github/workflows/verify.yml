@@ -31,4 +31,5 @@ jobs:
           trap 'kill "$server"' EXIT
           curl -f --retry 10 --retry-connrefused http://127.0.0.1:4383/api/runs -o /dev/null
           npm run verify:floor
+          node tests/floor-history.mjs
       - run: bash scripts/portability.sh
