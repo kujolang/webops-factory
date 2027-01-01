@@ -115,3 +115,45 @@ class OperatorTests(unittest.TestCase):
         self.root.rename(mission.run_path(key))
         with self.assertRaisesRegex(ValueError, "identity"):
             self.ops.summary(key)
+
+
+class ReportTests(unittest.TestCase):
+    def test_route_evidence_must_agree_with_report(self):
+        import packet
+
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            state = dict(siteId="example", counts={"after": 0})
+            route = dict(
+                path="evidence/after/lens",
+                exit=0,
+                overflow=[],
+                screens={"mobile": "m", "desktop": "d"},
+            )
+            routes = {"index.html": route}
+            pages = ["index.html"]
+            report = dict(
+                siteId="example",
+                pages=pages,
+                findings=[],
+                coverage=dict(imported=pages, rendered=routes),
+            )
+            files = {
+                f"evidence/after/lens/screenshots/{v}.png": [v[0], 1]
+                for v in route["screens"]
+            }
+            write(folder / "after-findings.json", [])
+            write(folder / "after.json", report)
+            write(folder / "evidence/after/routes.json", routes)
+
+            def check():
+                return packet.verify_report(folder, files, state, set(pages), "after")
+
+            self.assertEqual(check(), (set(pages), []))
+            route["overflow"] = ["mobile"]
+            write(folder / "evidence/after/routes.json", routes)
+            with self.assertRaisesRegex(ValueError, "Rendered evidence"):
+                check()
+            write(folder / "after.json", report)
+            with self.assertRaisesRegex(ValueError, "Failed candidate"):
+                check()

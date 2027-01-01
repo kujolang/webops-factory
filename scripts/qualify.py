@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import factory, operator_cli as ops, mission, reader
 from siteops import read, write, sha
-from packet import verify_packet
+from packet import verify_packet, seal
 
 os.chdir(ROOT)
 results = {}
@@ -74,6 +74,16 @@ def decisions(parent, tmp):
         assert ops.summary(accepted)["status"] == "accepted"
         expect_failure(lambda: step(second, "rejected", "Owner"))
         folder = runs / accepted
+        # Exercise internally inconsistent outcomes even when the file hashes match.
+        state = read(folder / "state.json")
+        write(
+            folder / "state.json", dict(state, counts=dict(state["counts"], repaired=0))
+        )
+        seal(folder)
+        expect_failure(lambda: verify_packet(folder))
+        write(folder / "state.json", state)
+        seal(folder)
+        verify_packet(folder)
         write(folder / "extra.txt", "unexpected")
         expect_failure(lambda: verify_packet(folder))
         (folder / "extra.txt").unlink()

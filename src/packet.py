@@ -2,7 +2,7 @@
 
 from siteops import read, write, sha, fingerprint
 from observations import digest
-import stat
+import os, stat
 
 
 def inventory(root):
@@ -10,18 +10,25 @@ def inventory(root):
     total = 0
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Expected packet directory")
-    for p in root.rglob("*"):
-        info = p.lstat()
-        if stat.S_ISDIR(info.st_mode):
-            continue
-        if not stat.S_ISREG(info.st_mode):
-            raise ValueError("Unexpected entry")
-        if p == root / "packet.json":
-            continue
-        total += info.st_size
-        if total > 512_000_000 or len(files) >= 8192:
-            raise ValueError("Packet exceeds local budget")
-        files[p.relative_to(root).as_posix()] = list(fingerprint(p))
+    # A single traversal. Fail on unreadable subtrees instead of losing evidence.
+    pending = [(root, "")]
+    while pending:
+        directory, prefix = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                name = prefix + entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append((entry.path, name + "/"))
+                    continue
+                info = entry.stat(follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode):
+                    raise ValueError("Unexpected entry")
+                if name == "packet.json":
+                    continue
+                total += info.st_size
+                if total > 512_000_000 or len(files) >= 8192:
+                    raise ValueError("Packet exceeds local budget")
+                files[name] = list(fingerprint(entry.path))
     return files
 
 
@@ -63,6 +70,41 @@ def binding(files):
     )
 
 
+def verify_report(root, files, state, pages, phase):
+    report = read(root / ("report.json" if phase == "before" else "after.json"))
+    coverage = report["coverage"]
+    findings = read(root / (phase + "-findings.json"))
+    if (
+        report["siteId"] != state["siteId"]
+        or set(report["pages"]) != pages
+        or coverage["imported"] != report["pages"]
+    ):
+        raise ValueError("Report scope drift")
+    if findings != report["findings"] or state["counts"][phase] != len(findings):
+        raise ValueError("Finding count or report drift")
+    rendered = coverage["rendered"]
+    if set(rendered) - pages or rendered != read(
+        root / "evidence" / phase / "routes.json"
+    ):
+        raise ValueError("Rendered evidence drift")
+    for name, route in rendered.items():
+        if phase == "after" and (
+            route["exit"]
+            or route["overflow"]
+            or any(v["missing"] for v in route.get("journey", {}).values())
+        ):
+            raise ValueError("Failed candidate route: " + name)
+        if not route["path"].startswith("evidence/" + phase + "/"):
+            raise ValueError("Wrong evidence phase")
+        for size in ("mobile", "desktop"):
+            if (
+                files[route["path"] + "/screenshots/" + size + ".png"][0]
+                != route["screens"][size]
+            ):
+                raise ValueError("Screenshot drift")
+    return set(rendered), findings
+
+
 def verify_packet(root):
     files = inventory(root)
     path = root / "packet.json"
@@ -100,19 +142,36 @@ def verify_packet(root):
                 k.split("/", 1)[1] for k in files if k.startswith(area + "/")
             } != expected:
                 raise ValueError("Unexpected tree membership")
-        for report in (
-            ["report.json"] if status == "observed" else ["report.json", "after.json"]
+        plan = read(root / "plan.json")
+        if (
+            plan["siteId"] != state["siteId"]
+            or plan["mode"] != state["mode"]
+            or plan["productionMutation"] is not False
         ):
-            coverage = read(root / report)["coverage"]
-            if "index.html" not in coverage["rendered"]:
-                raise ValueError("Missing homepage")
-            for route in coverage["rendered"].values():
-                for size in ("mobile", "desktop"):
-                    if (
-                        files[route["path"] + "/screenshots/" + size + ".png"][0]
-                        != route["screens"][size]
-                    ):
-                        raise ValueError("Screenshot drift")
+            raise ValueError("Outcome does not match mission")
+        pages = {p for p in expected if p.endswith(".html")}
+        if state["counts"]["pages"] != len(pages):
+            raise ValueError("Page count drift")
+        before, findings = verify_report(root, files, state, pages, "before")
+        if not {"index.html", *plan["journeys"]} <= before:
+            raise ValueError("Missing required journey")
+        if status != "observed":
+            after, remaining = verify_report(root, files, state, pages, "after")
+            edits = read(root / "patches/edits.json")
+            if sorted(f["id"] for f in findings) != sorted(
+                e["findingId"] for e in edits
+            ):
+                raise ValueError("Edit inventory differs from findings")
+            changed = {
+                p for p in expected if files["before/" + p] != files["candidate/" + p]
+            }
+            if changed != {f["file"] for f in findings} or not changed <= after:
+                raise ValueError("Changed pages differ from reviewed scope")
+            if before != after:
+                raise ValueError("Different before and after routes")
+            counts = state["counts"]
+            if counts["after"] != 0 or counts["repaired"] != counts["before"]:
+                raise ValueError("Repair count drift")
         for f in manifest_files:
             if files["before/" + f["path"]][0] != f["sha256"]:
                 raise ValueError("Source drift")
@@ -130,9 +189,7 @@ def verify_packet(root):
                 ]
             )
             review = read(root / "review.json")
-            if review["binding"] != binding(files) or read(
-                root / "after-findings.json"
-            ):
+            if review["binding"] != binding(files) or remaining:
                 raise ValueError("Review drift")
             if (
                 status == "pending_review"
