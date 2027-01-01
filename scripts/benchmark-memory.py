@@ -4,23 +4,15 @@ import json, resource, statistics, subprocess, sys, tempfile, time
 from pathlib import Path
 
 
-def static_sample(checkout):
+def controller_sample(checkout, mode):
     sys.path.insert(0, str(Path(checkout).resolve() / "src"))
     import observations
 
     with tempfile.TemporaryDirectory() as tmp:
-        for i in range(3):
-            with (Path(tmp) / f"{i}.html").open("w") as page:
-                page.write(
-                    f'<html lang="en"><head><title>Page {i}</title><meta name="description" content="D{i}"></head><body><h1 id="top">Title</h1>'
-                )
-                for _ in range(160):
-                    page.write('<div class="row"><span>Details</span></div>\n' * 100)
-                    page.write('<a href="0.html#top">Top</a>\n')
-                page.write('<a href="missing.html">Moved</a></body></html>')
-        start = time.perf_counter()
-        report = observations.analyze(Path(tmp))
-        seconds = time.perf_counter() - start
+        if mode == "crawl":
+            report, seconds = crawl_sample(Path(tmp))
+        else:
+            report, seconds = static_sample(Path(tmp))
         rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         print(
             json.dumps(
@@ -31,6 +23,46 @@ def static_sample(checkout):
                 ]
             )
         )
+
+
+def crawl_sample(root):
+    # Isolate the controller's processing of a large synthetic SiteProbe receipt.
+    # Stub external commands only inside the disposable worker.
+    import mission
+
+    folder = root / "evidence/before/siteprobe"
+    folder.mkdir(parents=True)
+    urls = [f"http://127.0.0.1:1234/{i}.html" for i in range(30)]
+    with (folder / "pages.jsonl").open("w") as out:
+        for url in urls:
+            print(
+                json.dumps(dict(status=200, final_url=url, text="x" * 300000)), file=out
+            )
+    graph = json.dumps(dict(candidates=[dict(url=url) for url in urls]))
+    mission.check_routes = lambda *args, **kw: {}
+    mission.core.command = lambda *args: subprocess.CompletedProcess([], 0, graph)
+    report = dict(pages=[f"{i}.html" for i in range(30)])
+    start = time.perf_counter()
+    mission.observe(root, root, "before", report, set(), lambda: None)
+    return report, time.perf_counter() - start
+
+
+def static_sample(tmp):
+    import observations
+
+    for i in range(3):
+        with (Path(tmp) / f"{i}.html").open("w") as page:
+            page.write(
+                f'<html lang="en"><head><title>Page {i}</title><meta name="description" content="D{i}"></head><body><h1 id="top">Title</h1>'
+            )
+            for _ in range(160):
+                page.write('<div class="row"><span>Details</span></div>\n' * 100)
+                page.write('<a href="0.html#top">Top</a>\n')
+            page.write('<a href="missing.html">Moved</a></body></html>')
+    start = time.perf_counter()
+    report = observations.analyze(Path(tmp))
+    seconds = time.perf_counter() - start
+    return report, seconds
 
 
 def browser_sample(checkout):
@@ -65,12 +97,14 @@ if __name__ == "__main__":
     _, checkout, mode = sys.argv
     if mode == "browser":
         browser_sample(checkout)
-    elif mode == "worker":
-        static_sample(checkout)
-    elif mode == "static":
+    elif mode in ("worker-static", "worker-crawl"):
+        controller_sample(checkout, mode[7:])
+    elif mode in ("static", "crawl"):
         samples = [
             json.loads(
-                subprocess.check_output([sys.executable, __file__, checkout, "worker"])
+                subprocess.check_output(
+                    [sys.executable, __file__, checkout, "worker-" + mode]
+                )
             )
             for _ in range(4)
         ]
@@ -85,4 +119,6 @@ if __name__ == "__main__":
                 round(statistics.median(values[1:]), 3),
             )
     else:
-        raise SystemExit("Use CHECKOUT static or CHECKOUT browser (optional psutil)")
+        raise SystemExit(
+            "Use CHECKOUT static, CHECKOUT crawl or CHECKOUT browser (optional psutil)"
+        )

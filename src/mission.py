@@ -1,5 +1,6 @@
 """Local, isolated WebOps inspections and candidate revisions."""
 
+import os
 import difflib, shutil, time, tempfile, re, uuid, fcntl, json
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, ExitStack
@@ -160,6 +161,15 @@ def report(site, p, search):
 
 
 def browser_batch(names, work, checkpoint):
+    workers = os.environ.get("WEBOPS_BROWSER_WORKERS", "2")
+    if workers == "1":
+        results = {}
+        for name in names:
+            checkpoint()
+            results[name] = work(name)
+        return results
+    if workers != "2":
+        raise ValueError("WEBOPS_BROWSER_WORKERS must be 1 or 2")
     # Submit only one pair at a time. On failure, join the other tool before
     # closing the preview or sealing evidence. Never queue the remaining site.
     results = {}
@@ -236,14 +246,20 @@ def check_routes(run, site, label, targets, checkpoint, *, crawl=False):
     return results
 
 
+def crawled_routes(stream):
+    # Keep only route names, not all per-page metadata, through graph creation.
+    return {
+        route(page["final_url"])
+        for page in map(json.loads, stream)
+        if page["status"] == 200
+    }
+
+
 def observe(run, site, label, r, targets, checkpoint):
     rendered = check_routes(run, site, label, targets, checkpoint, crawl=True)
     out = run / "evidence" / label
-    pages = [
-        json.loads(line)
-        for line in (out / "siteprobe/pages.jsonl").read_text().splitlines()
-    ]
-    crawl = {route(a["final_url"]) for a in pages if a["status"] == 200}
+    with (out / "siteprobe/pages.jsonl").open(encoding="utf-8") as stream:
+        crawl = crawled_routes(stream)
     r["coverage"] = dict(
         imported=r["pages"],
         crawled=sorted(crawl),
@@ -266,10 +282,11 @@ def observe(run, site, label, r, targets, checkpoint):
         if result.returncode:
             raise ValueError("ContentGraph " + cmd[0] + " failed")
     r["graph"] = json.loads(result.stdout)
+    interior = set(r["pages"]) - {"index.html"}
     r["recommendations"] = [
-        dict(page=route(a["url"]), action="Review incoming links")
+        dict(page=page, action="Review incoming links")
         for a in r["graph"]["candidates"]
-        if route(a["url"]) in set(r["pages"]) - {"index.html"}
+        if (page := route(a["url"])) in interior
     ]
     write(run / ("report.json" if label == "before" else "after.json"), r)
 

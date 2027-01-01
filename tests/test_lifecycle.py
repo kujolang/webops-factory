@@ -159,6 +159,7 @@ class ReportTests(unittest.TestCase):
                 check()
 
 
+@patch.dict("os.environ", WEBOPS_BROWSER_WORKERS="2")
 class BrowserBatchTests(unittest.TestCase):
     def test_pair_overlaps_and_preserves_input_order(self):
         from threading import Barrier, Event
