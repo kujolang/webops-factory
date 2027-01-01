@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "siteId": "archive",
+  "site": "archive",
+  "title": "archive",
+  "objective": "Check navigation and preserve the language of each page.",
+  "journeys": [
+    "notes.html"
+  ],
+  "locales": [
+    "en"
+  ],
+  "property": "https://example.com",
+  "providerLimit": 0
+}

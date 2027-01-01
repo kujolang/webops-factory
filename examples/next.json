@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "siteId": "field-guide",
+  "site": "next",
+  "title": "next",
+  "objective": "Check navigation and preserve the language of each page.",
+  "journeys": [
+    "fr/index.html"
+  ],
+  "locales": [
+    "en",
+    "fr"
+  ],
+  "property": "https://example.com",
+  "providerLimit": 0
+}

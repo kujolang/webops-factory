@@ -1,0 +1,20 @@
+{
+  "snapshot": "3d99078ecc2c0a50b6fa98b537d518f82616919d89f951e32f890c78d9b9e522",
+  "edits": [
+    {
+      "findingId": "edfe748d47d3",
+      "value": "Guide de terrain en français",
+      "reason": "Author confirmed the map, destination and language."
+    },
+    {
+      "findingId": "8edf61f2f6c0",
+      "value": "carte.html",
+      "reason": "Author confirmed the map, destination and language."
+    },
+    {
+      "findingId": "f184a4312c48",
+      "value": "Deux zones séparées par une rivière",
+      "reason": "Author confirmed the map, destination and language."
+    }
+  ]
+}

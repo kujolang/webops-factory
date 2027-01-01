@@ -1,0 +1,45 @@
+{
+  "siteId": "field-guide",
+  "source": "SearchBridge",
+  "synthetic": true,
+  "property": "https://example.com",
+  "period": [
+    "2026-08-01",
+    "2026-08-01"
+  ],
+  "dimensions": [
+    "date",
+    "query",
+    "page"
+  ],
+  "completeness": "partial",
+  "rows": [
+    {
+      "date": "2026-08-01",
+      "query": "carte",
+      "page": "https://example.com/fr/",
+      "clicks": 12,
+      "impressions": 240,
+      "ctr": 0.05,
+      "position": 4.2
+    },
+    {
+      "date": "2026-08-01",
+      "query": "carte",
+      "page": "https://example.com/missing/",
+      "clicks": 12,
+      "impressions": 240,
+      "ctr": 0.05,
+      "position": 4.2
+    },
+    {
+      "date": "2026-08-01",
+      "query": "carte",
+      "page": "https://example.com/fr/?a=1",
+      "clicks": 12,
+      "impressions": 240,
+      "ctr": 0.05,
+      "position": 4.2
+    }
+  ]
+}
