@@ -9,7 +9,11 @@ def controller_sample(checkout, mode):
     import observations
 
     with tempfile.TemporaryDirectory() as tmp:
-        if mode == "crawl":
+        if mode == "reports":
+            report, seconds = report_sample(Path(tmp))
+        elif mode == "search":
+            report, seconds = search_sample()
+        elif mode == "crawl":
             report, seconds = crawl_sample(Path(tmp))
         else:
             report, seconds = static_sample(Path(tmp))
@@ -23,6 +27,64 @@ def controller_sample(checkout, mode):
                 ]
             )
         )
+
+
+def report_sample(root):
+    from siteops import write, sha
+    import observations
+
+    html = root / "index.html"
+    with html.open("w") as page:
+        page.write(
+            '<html lang="en"><head><title>Guide</title><meta name="description" content="Index"></head><body><h1>Index</h1>'
+        )
+        for i in range(8000):
+            page.write(f'<a href="missing-{i % 20}.html" title="Guía">Moved</a>\n')
+        page.write("</body></html>")
+    start = time.perf_counter()
+    report = observations.analyze(root)
+    observations.prioritize(report, None, "example")
+    paths = [
+        write(root / "before-findings.json", report["findings"]),
+        write(root / "report.json", report),
+    ]
+    seconds = time.perf_counter() - start
+    return [sha(path) for path in paths], seconds
+
+
+def search_sample():
+    import observations
+
+    pages = [f"section/{i}.html" for i in range(480)]
+    report = dict(
+        pages=pages,
+        findings=[
+            dict(file=p, kind="title", severity="warning", repairable=True, id=p)
+            for p in pages
+        ],
+        advisories=[],
+    )
+    rows = [
+        dict(
+            page="https://example.org/" + pages[i % 480],
+            clicks=i % 5,
+            date="2026-01-01",
+        )
+        for i in range(9000)
+    ]
+    search = dict(
+        siteId="example",
+        source="SearchBridge",
+        synthetic=True,
+        period=["2026-01-01"] * 2,
+        dimensions=["page"],
+        completeness="sample",
+        property="https://example.org",
+        rows=rows,
+    )
+    start = time.perf_counter()
+    observations.prioritize(report, search, "example")
+    return report, time.perf_counter() - start
 
 
 def crawl_sample(root):
@@ -97,9 +159,9 @@ if __name__ == "__main__":
     _, checkout, mode = sys.argv
     if mode == "browser":
         browser_sample(checkout)
-    elif mode in ("worker-static", "worker-crawl"):
+    elif mode in ("worker-static", "worker-crawl", "worker-reports", "worker-search"):
         controller_sample(checkout, mode[7:])
-    elif mode in ("static", "crawl"):
+    elif mode in ("static", "crawl", "reports", "search"):
         samples = [
             json.loads(
                 subprocess.check_output(
@@ -120,5 +182,5 @@ if __name__ == "__main__":
             )
     else:
         raise SystemExit(
-            "Use CHECKOUT static, CHECKOUT crawl or CHECKOUT browser (optional psutil)"
+            "Use CHECKOUT with static, crawl, reports, search or browser (optional psutil)"
         )
