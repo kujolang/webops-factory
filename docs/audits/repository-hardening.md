@@ -67,3 +67,28 @@ On Intel macOS with Python 3.10, exclude the first run. Five warm samples in mil
 The retained Studio evidence response was 1,346 bytes before and after. Adding 2,500 synthetic skipped URLs to the desktop homepage in memory changed the result from an oversized-response error to a 1,332-byte summary. The original report was untouched. Encoded output size is measured in bytes, without estimating token savings.
 
 Local checks passed with npm run verify (41 tests before and 48 after), python3 scripts/qualify.py, python3 scripts/verify-evidence.py, npm run verify:floor against a private loopback server, python3 scripts/benchmark.py . (five matching output digests), python3 -m compileall -q src and python3 scripts/live_receipt.py .runtime/runs/20270101T013119Z-c0919583. The retained live receipt matched every field returned by the verifier. No new model calls. The release gate uses python3 scripts/readiness.py after the evidence refresh. Future changes should rerun affected scenarios and compare the receipts before updating any build or evidence digest. No open P0 or P1 from this pass. Timing outside the measured fixture and behavior on external MCP hosts remain unmeasured.
+
+## Second follow-up · 2026-12-31 Detroit
+
+webops-factory main · ea5ff32ca829bf5117c82a80a6d3edf876952cd0 through 523eabf9d988a4fb1db76aa9c6fc5060a058141d. Fix mode. Scope covers the local v2 lifecycle and floor.
+
+| ID | Priority | Area | Finding and evidence | Action | Status |
+|---|---|---|---|---|---|
+| L1 | P2 | Preview | Loopback teardown incurred the default half-second poll even after one GET. | Poll every 50 ms and join the worker on exit. Test early exit. | Fixed |
+| L2 | P1 | Cancellation | A request during inspection could leave later tools running. See test_cancellation_between_tools. | Save initial counts and check cancellation at tool boundaries. | Fixed |
+| L3 | P1 | Status | A running mission lacked a sealed receipt. Local lookup could also mismatch the directory ID. | Return provisional counts with null packet for running state. Reject mismatched identities. Both cases have lifecycle tests. | Fixed |
+| L4 | P1 | Export | Copy failure left an incomplete destination that prevented retry. | Stage alongside destination, compare full receipt and rename. Inject failure and retry in test_failed_export_is_retryable. | Fixed |
+| L5 | P1 | Evidence | Re-sealed counts or route records could disagree with reports. | Reconcile scope, edits, totals, rendering and screenshots. Exercise altered copies in qualification and lifecycle tests. | Fixed |
+| L6 | P1 | Floor | Empty history left stale results and the old signature prevented restoration. | Clear evidence on selection, empty history or error. Queue overlapping polls. Playwright checks populated, empty and restored history in CI. | Fixed |
+
+### Coverage and limits · phases 0–16
+
+0–2 checked baseline behavior, public entry points and repeated packet walks. 3–6 measured worker lifetime and verification, consolidated inventory traversal and checked status payload size implications. No memory, CPU or provider-token savings claimed. 7–10 reviewed interruption, staging cleanup, identity, concurrency and CLI/MCP compatibility. Cancellation does not terminate a tool in flight. Local checks establish consistency only. 11–16 covered unchanged dependencies, regression coverage, CI, operator instructions, skill entry points and compatibility. All 38 pre-pass v2 packets verified. No schema, dependency, repair operation, role prompt or cross-repository change was needed. Existing controller revision rules still apply.
+
+### Measurements and verification · phases 17–18
+
+From the same repository root run python3 scripts/benchmark-lifecycle.py CHECKOUT PACKET_DIRECTORY once per source revision. Use the same Studio index and retained 136-file packet. On macOS x86_64 Python 3.10, discard the first of eight runs. The seven warm loopback samples including GET, byte comparison and shutdown ranged from 503.33 to 507.54 ms before and 53.20 to 55.84 ms after. Medians were 503.95 and 54.40 ms. This measures one preview session, not a whole mission.
+
+Packet verification medians were 22.84 and 23.75 ms with overlapping ranges of 20.29–29.82 and 22.24–27.15 ms. A repeat measured 25.15 ms. No speedup established for verification with extra consistency checks. The digest stayed 995a123bd5bea80a8db0ed82c9ad08b67d063d8a20d73df05cbe16d2b2365cd9.
+
+npm run verify passed 54 tests, the legacy demo and 24 Markdown link checks. Python compileall and targeted Ruff F checks passed. scripts/qualify.py and scripts/verify-evidence.py passed eight offline outcomes and CLI/MCP comparisons. Recovery and decision simulation passed. npm run verify:floor and node tests/floor-history.mjs passed separately. scripts/live_receipt.py rechecked the retained Studio receipt offline. No new provider call, owner decision or publication. See the acceptance index for historical platform and live evidence.

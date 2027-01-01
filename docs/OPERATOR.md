@@ -67,3 +67,11 @@ Compare inspects the original reports in both packets. Exit 2 takes precedence w
 Resume and revision compare the newly captured file list and bytes with the parent intake when available. If the export changed, inspect it as a new mission. Fixture runs cannot be revised into authored decisions. Start a new authored mission with independently supplied values. Existing packets remain readable. The controller version check still requires new missions before reviewing or continuing packets made by an earlier implementation.
 
 MCP lists return **up to** 20 rows. Use nextOffset until it is null. For a large browser record, summaryOnly indicates that the response includes counts and screenshot digests. Open the run's report.json under coverage.rendered for the detailed URL lists. Comparison rows also include coverageLost and browserRegression. No provider access is required.
+
+## During a mission
+
+A running v2 mission can report provisional counts through status and MCP. A null packet means the evidence is still unsealed. Wait for a verified digest before acting on the result. Cancellation is cooperative between evidence tools. An in-flight tool can finish first.
+
+If the floor loses its history or cannot read it, it clears the previous evidence. A later successful poll restores the selected run if available. Zero supported findings still requires checking coverage and advisories.
+
+Export into a new directory outside the source and runs. The destination appears after staging finishes. Full exports must verify against the requested receipt. Redacted summaries have their own digest and omit evidence. After a failed copy, retry with the same destination if it remains absent.
